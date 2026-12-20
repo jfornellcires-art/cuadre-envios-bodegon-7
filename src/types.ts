@@ -22,6 +22,22 @@ export interface LineaTurno {
   envios: number
   debitos: number
   cancelados: number
+  /** Pagos en cash de envíos (dinero que sale de la caja). */
+  pagos?: number
+}
+
+/** cash = el cliente paga en efectivo; debito = paga con tarjeta; pago = la oficina paga en cash un envío. */
+export type TipoOperacion = 'cash' | 'debito' | 'pago'
+
+/** Una operación del turno, escrita a mano por la operadora. */
+export interface Operacion {
+  id: string
+  companiaId: string
+  tipo: TipoOperacion
+  monto: number
+  fee: number
+  confirmacion: string
+  hora: string
 }
 
 export interface Turno {
@@ -36,6 +52,8 @@ export interface Turno {
   estado: 'abierto' | 'cerrado'
   notas: string
   lineas: Record<string, LineaTurno>
+  /** Operaciones una por una. Si una compañía tiene operaciones, su línea se calcula de ellas. */
+  operaciones?: Operacion[]
 }
 
 export interface Bolsa {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
+import { companiasVisibles, conOperaciones, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
-import type { Turno } from './types'
+import type { Operacion, Turno } from './types'
 
 const turno = (over: Partial<Turno> = {}): Turno => ({
   id: 't1',
@@ -94,5 +94,46 @@ describe('companiasVisibles', () => {
     ]
     const t = turno({ lineas: { b: { recibos: 10, envios: 1, debitos: 0, cancelados: 0 } } })
     expect(companiasVisibles(cs, [t]).map((c) => c.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('operaciones una por una', () => {
+  const op = (o: Partial<Operacion>): Operacion => ({
+    id: Math.random().toString(36),
+    companiaId: 'ria',
+    tipo: 'cash',
+    monto: 0,
+    fee: 0,
+    confirmacion: '',
+    hora: '09:00',
+    ...o,
+  })
+
+  it('calcula la línea de la compañía y cuadra la caja', () => {
+    let t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 0, envios: 0, debitos: 0, cancelados: 15 } } })
+    t = conOperaciones(t, 'ria', [
+      op({ tipo: 'cash', monto: 300, fee: 10, confirmacion: 'A1' }),
+      op({ tipo: 'cash', monto: 100, fee: 5, confirmacion: 'A2' }),
+      op({ tipo: 'debito', monto: 500, fee: 12, confirmacion: 'A3' }),
+      op({ tipo: 'pago', monto: 250, fee: 99, confirmacion: 'P1' }),
+    ])
+    const l = t.lineas.ria
+    expect(l.recibos).toBe(927) // 310 + 105 + 512
+    expect(l.debitos).toBe(512)
+    expect(l.pagos).toBe(250) // el fee no cuenta en un pago
+    expect(l.envios).toBe(3)
+    expect(l.cancelados).toBe(15) // se conserva lo escrito a mano
+
+    // Caja esperada: 200 + 415 cash − 250 pagos − 15 cancelados = 350
+    const cuadrado = cuadreTurno({ ...t, efectivoContado: 350 })
+    expect(cuadrado.diferencia).toBe(0)
+    expect(cuadreTurno({ ...t, efectivoContado: 340 }).diferencia).toBe(-10)
+  })
+
+  it('al borrar todas las operaciones la línea queda en cero', () => {
+    let t = conOperaciones(turno(), 'ria', [op({ monto: 50, confirmacion: 'X' })])
+    t = conOperaciones(t, 'ria', [])
+    expect(t.lineas.ria.recibos).toBe(0)
+    expect(t.operaciones).toEqual([])
   })
 })
