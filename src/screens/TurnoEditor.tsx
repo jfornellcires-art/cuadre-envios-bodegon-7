@@ -191,10 +191,6 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <dt>Cash que debe haber (total − débitos − entregas)</dt>
           <dd>{usd(c.cashEsperado)}</dd>
         </div>
-        <div>
-          <dt>Cash contado (sin fondo)</dt>
-          <dd>{usd(c.cash)}</dd>
-        </div>
         <div className={`estado ${estado}`}>
           <dt>Diferencia · {ETIQUETA_ESTADO[estado]}</dt>
           <dd>{usd(Math.abs(c.diferencia))}</dd>
