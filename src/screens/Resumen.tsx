@@ -1,0 +1,379 @@
+import { useState } from 'react'
+import { LINEA_VACIA, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import type { FilaDia } from '../calc'
+import { MoneyInput } from '../MoneyInput'
+import { hoy, nuevoId, r2, usd } from '../money'
+import { descargarCSV } from '../store'
+import type { Bolsa, Compania, Datos, LineaTurno, ResumenDia, Turno } from '../types'
+
+interface Props {
+  datos: Datos
+  actualizar: (fn: (d: Datos) => Datos) => void
+}
+
+interface Columna {
+  id: string
+  nombre: string
+  turnos: Turno[]
+}
+
+const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno) =>
+  r2(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0))
+
+export function Resumen({ datos, actualizar }: Props) {
+  const [fecha, setFecha] = useState(hoy())
+  const [vista, setVista] = useState<'cuadre' | 'dia'>('cuadre')
+
+  const turnos = datos.turnos.filter((t) => t.fecha === fecha)
+  const abiertos = turnos.filter((t) => t.estado === 'abierto')
+  const resumen: ResumenDia = datos.resumenes[fecha] ?? { fecha, out: {}, deposito: 0, bolsas: [] }
+
+  const guardarResumen = (cambio: Partial<ResumenDia>) =>
+    actualizar((d) => ({ ...d, resumenes: { ...d.resumenes, [fecha]: { ...resumen, ...cambio } } }))
+
+  return (
+    <div className="card">
+      <div className="turno-head no-print">
+        <label>
+          Fecha <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+        <div className="tabs">
+          <button className={vista === 'cuadre' ? 'on' : ''} onClick={() => setVista('cuadre')}>
+            CUADRE DIARIO
+          </button>
+          <button className={vista === 'dia' ? 'on' : ''} onClick={() => setVista('dia')}>
+            DIA
+          </button>
+        </div>
+        <button onClick={() => window.print()}>Imprimir</button>
+      </div>
+
+      {abiertos.length > 0 && (
+        <p className="aviso">
+          Hay {abiertos.length} turno(s) abierto(s) este día. El resumen cambia hasta que se cierren.
+        </p>
+      )}
+      {turnos.length === 0 && <p className="muted">No hay turnos para {fecha}.</p>}
+
+      {turnos.length > 0 && vista === 'cuadre' && <VistaCuadre datos={datos} fecha={fecha} turnos={turnos} />}
+      {turnos.length > 0 && vista === 'dia' && (
+        <VistaDia datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen} />
+      )}
+    </div>
+  )
+}
+
+interface FilaCuadre {
+  etiqueta: string
+  vals: number[]
+  total: number
+}
+
+function Fila({ f, clase }: { f: FilaCuadre; clase?: string }) {
+  return (
+    <tr className={clase}>
+      <td>{f.etiqueta}</td>
+      {f.vals.map((v, i) => (
+        <td key={i} className="num">
+          {v ? usd(v) : ''}
+        </td>
+      ))}
+      <td className="num">{usd(f.total)}</td>
+    </tr>
+  )
+}
+
+interface TablaDiaProps {
+  titulo: string
+  filas: FilaDia[]
+  t: ReturnType<typeof totalesDia>
+  setOut: (id: string, v: number) => void
+}
+
+function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
+  return (
+    <table className="grid reporte">
+      <thead>
+        <tr>
+          <th>{titulo}</th>
+          <th>IN</th>
+          <th>OUT</th>
+          <th>PROFIT</th>
+          <th># envíos</th>
+        </tr>
+      </thead>
+      <tbody>
+        {filas.map((f) => (
+          <tr key={f.compania.id}>
+            <td>{f.compania.nombre}</td>
+            <td className="num">{usd(f.in)}</td>
+            <td>
+              <MoneyInput label={`OUT ${f.compania.nombre}`} value={f.out} onChange={(v) => setOut(f.compania.id, v)} />
+            </td>
+            <td className="num">{usd(f.profit)}</td>
+            <td className="num">{f.envios || ''}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>TOTAL</th>
+          <th className="num">{usd(t.in)}</th>
+          <th className="num">{usd(t.out)}</th>
+          <th className="num">{usd(t.profit)}</th>
+          <th />
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+function columnasPorOperadora(datos: Datos, turnos: Turno[]): Columna[] {
+  const ids = [...new Set(turnos.map((t) => t.operadoraId))]
+  return ids.map((id) => ({
+    id,
+    nombre: datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?',
+    turnos: turnos.filter((t) => t.operadoraId === id),
+  }))
+}
+
+function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; turnos: Turno[] }) {
+  const cols = columnasPorOperadora(datos, turnos)
+  const companias = datos.companias.filter((c) => c.activa)
+  const conDebitos = companias.filter((c) => c.tieneDebitos)
+  const conCancelados = companias.filter((c) => c.tieneCancelados)
+
+  const cuadres = cols.map((col) => {
+    const cs = col.turnos.map(cuadreTurno)
+    const s = (k: 'totalRecibos' | 'cash' | 'entregado' | 'diferencia') => r2(cs.reduce((a, c) => a + c[k], 0))
+    return { recibos: s('totalRecibos'), cash: s('cash'), entregado: s('entregado'), diferencia: s('diferencia') }
+  })
+  const total = (k: keyof (typeof cuadres)[number]) => r2(cuadres.reduce((a, c) => a + c[k], 0))
+
+  const filaCompania = (c: Compania, campo: keyof LineaTurno, etiqueta: string) => {
+    const vals = cols.map((col) => sumaLinea(col.turnos, c.id, campo))
+    return { etiqueta, vals, total: r2(vals.reduce((a, b) => a + b, 0)) }
+  }
+
+  const recibos = companias.map((c) => filaCompania(c, 'recibos', c.nombre))
+  const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
+  const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
+
+  const exportar = () => {
+    const head = ['Concepto', ...cols.map((c) => c.nombre), 'Total']
+    const fila = (f: { etiqueta: string; vals: number[]; total: number }) => [f.etiqueta, ...f.vals, f.total]
+    descargarCSV(`cuadre-diario-${fecha}.csv`, [
+      head,
+      ...recibos.map(fila),
+      ['TOTAL RECIBOS', ...cuadres.map((c) => c.recibos), total('recibos')],
+      ['CASH', ...cuadres.map((c) => c.cash), total('cash')],
+      ...debitos.map(fila),
+      ...cancelados.map(fila),
+      ['ENTREGADO', ...cuadres.map((c) => c.entregado), total('entregado')],
+      ['DIFERENCIA (+ sobrante / − faltante)', ...cuadres.map((c) => c.diferencia), total('diferencia')],
+    ])
+  }
+
+  return (
+    <>
+      <h3 className="print-title">CUADRE DIARIO · {fecha}</h3>
+      <table className="grid reporte">
+        <thead>
+          <tr>
+            <th>Compañía</th>
+            {cols.map((c) => (
+              <th key={c.id}>{c.nombre}</th>
+            ))}
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {recibos.map((f) => (
+            <Fila key={f.etiqueta} f={f} />
+          ))}
+          <tr className="sub">
+            <td>TOTAL RECIBOS</td>
+            {cuadres.map((c, i) => (
+              <td key={i} className="num">
+                {usd(c.recibos)}
+              </td>
+            ))}
+            <td className="num">{usd(total('recibos'))}</td>
+          </tr>
+          <tr className="sep">
+            <td>CASH</td>
+            {cuadres.map((c, i) => (
+              <td key={i} className="num">
+                {usd(c.cash)}
+              </td>
+            ))}
+            <td className="num">{usd(total('cash'))}</td>
+          </tr>
+          {debitos.map((f) => (
+            <Fila key={f.etiqueta} f={f} clase="deb" />
+          ))}
+          {cancelados.map((f) => (
+            <Fila key={f.etiqueta} f={f} />
+          ))}
+          <tr className="sub">
+            <td>ENTREGADO</td>
+            {cuadres.map((c, i) => (
+              <td key={i} className="num">
+                {usd(c.entregado)}
+              </td>
+            ))}
+            <td className="num">{usd(total('entregado'))}</td>
+          </tr>
+          <tr className="sub">
+            <td>SOBRANTE / FALTANTE</td>
+            {cuadres.map((c, i) => {
+              const e = estadoCuadre(c.diferencia)
+              return (
+                <td key={i} className={`num estado ${e}`}>
+                  {ETIQUETA_ESTADO[e]} {usd(Math.abs(c.diferencia))}
+                </td>
+              )
+            })}
+            <td className={`num estado ${estadoCuadre(total('diferencia'))}`}>{usd(total('diferencia'))}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="acciones no-print">
+        <button onClick={exportar}>Exportar CSV</button>
+      </div>
+    </>
+  )
+}
+
+interface VistaDiaProps {
+  datos: Datos
+  fecha: string
+  turnos: Turno[]
+  resumen: ResumenDia
+  guardar: (c: Partial<ResumenDia>) => void
+}
+
+function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
+  const companias = datos.companias.filter((c) => c.activa)
+  const filas = filasDia(companias, turnos, resumen)
+  const envios = filas.filter((f) => f.compania.tipo === 'envio')
+  const otros = filas.filter((f) => f.compania.tipo === 'servicio')
+  const tE = totalesDia(envios)
+  const tO = totalesDia(otros)
+  const ganancia = r2(tE.profit + tO.profit)
+
+  const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
+  const setBolsas = (bolsas: Bolsa[]) => guardar({ bolsas })
+  const cambiarBolsa = (id: string, cambio: Partial<Bolsa>) =>
+    setBolsas(resumen.bolsas.map((b) => (b.id === id ? { ...b, ...cambio } : b)))
+
+  const exportar = () => {
+    const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit, f.envios]
+    descargarCSV(`dia-${fecha}.csv`, [
+      ['Compañía', 'IN', 'OUT', 'PROFIT', '# envíos'],
+      ...envios.map(fila),
+      ['TOTAL ENVÍOS', tE.in, tE.out, tE.profit, ''],
+      ...otros.map(fila),
+      ['TOTAL OTROS', tO.in, tO.out, tO.profit, ''],
+      ['GANANCIA BODEGÓN', '', '', ganancia, ''],
+      ['DEPÓSITO', '', '', resumen.deposito, ''],
+      [],
+      ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas'],
+      ...resumen.bolsas.map((b) => [
+        datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? '',
+        b.cash,
+        b.numero,
+        b.contadoPor,
+        b.verificado ? 'Sí' : 'No',
+        b.notas,
+      ]),
+    ])
+  }
+
+  return (
+    <>
+      <h3 className="print-title">DIA · {fecha}</h3>
+      <p className="hint no-print">IN sale de los recibos de las operadoras. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
+      <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} />
+      <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} />
+
+      <dl className="resultado">
+        <div className="estado sobrante">
+          <dt>Ganancia Bodegón</dt>
+          <dd>{usd(ganancia)}</dd>
+        </div>
+        <div>
+          <dt>Depósito</dt>
+          <dd>
+            <MoneyInput value={resumen.deposito} onChange={(v) => guardar({ deposito: v })} />
+          </dd>
+        </div>
+      </dl>
+
+      <h3>Bolsas de efectivo</h3>
+      <table className="grid reporte">
+        <thead>
+          <tr>
+            <th>Compañía</th>
+            <th>Cash</th>
+            <th># bolsa</th>
+            <th>Contó</th>
+            <th>Verificado</th>
+            <th>Notas</th>
+            <th className="no-print" />
+          </tr>
+        </thead>
+        <tbody>
+          {resumen.bolsas.map((b) => (
+            <tr key={b.id}>
+              <td>
+                <select value={b.companiaId} onChange={(e) => cambiarBolsa(b.id, { companiaId: e.target.value })}>
+                  {companias.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <MoneyInput value={b.cash} onChange={(v) => cambiarBolsa(b.id, { cash: v })} />
+              </td>
+              <td>
+                <input value={b.numero} onChange={(e) => cambiarBolsa(b.id, { numero: e.target.value })} />
+              </td>
+              <td>
+                <input value={b.contadoPor} onChange={(e) => cambiarBolsa(b.id, { contadoPor: e.target.value })} />
+              </td>
+              <td>
+                <input
+                  type="checkbox"
+                  checked={b.verificado}
+                  onChange={(e) => cambiarBolsa(b.id, { verificado: e.target.checked })}
+                />
+              </td>
+              <td>
+                <input value={b.notas} onChange={(e) => cambiarBolsa(b.id, { notas: e.target.value })} />
+              </td>
+              <td className="no-print">
+                <button onClick={() => setBolsas(resumen.bolsas.filter((x) => x.id !== b.id))}>Quitar</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="acciones no-print">
+        <button
+          onClick={() =>
+            setBolsas([
+              ...resumen.bolsas,
+              { id: nuevoId(), companiaId: companias[0]?.id ?? '', cash: 0, numero: '', contadoPor: '', verificado: false, notas: '' },
+            ])
+          }
+        >
+          Agregar bolsa
+        </button>
+        <button onClick={exportar}>Exportar CSV</button>
+      </div>
+    </>
+  )
+}
