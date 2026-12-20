@@ -9,6 +9,7 @@ import type { Bolsa, Compania, Datos, LineaTurno, ResumenDia, Turno } from '../t
 interface Props {
   datos: Datos
   actualizar: (fn: (d: Datos) => Datos) => void
+  vista: 'cuadre' | 'dia'
 }
 
 interface Columna {
@@ -20,9 +21,8 @@ interface Columna {
 const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno) =>
   r2(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0))
 
-export function Resumen({ datos, actualizar }: Props) {
+export function Resumen({ datos, actualizar, vista }: Props) {
   const [fecha, setFecha] = useState(hoy())
-  const [vista, setVista] = useState<'cuadre' | 'dia'>('cuadre')
 
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
@@ -34,17 +34,10 @@ export function Resumen({ datos, actualizar }: Props) {
   return (
     <div className="card">
       <div className="turno-head no-print">
+        <h2>{vista === 'cuadre' ? 'Cuadre diario' : 'Resumen DIA (IN / OUT / PROFIT)'}</h2>
         <label>
           Fecha <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </label>
-        <div className="tabs">
-          <button className={vista === 'cuadre' ? 'on' : ''} onClick={() => setVista('cuadre')}>
-            CUADRE DIARIO
-          </button>
-          <button className={vista === 'dia' ? 'on' : ''} onClick={() => setVista('dia')}>
-            DIA
-          </button>
-        </div>
         <button onClick={() => window.print()}>Imprimir</button>
       </div>
 

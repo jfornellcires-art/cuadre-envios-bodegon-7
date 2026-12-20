@@ -60,3 +60,31 @@ button.primary { background: var(--azul); color: #fff; border-color: var(--azul)
 }
 .pin { display: inline-flex; gap: 4px; align-items: center; }
 .pin input { width: 100px; }
+
+/* --- Menú de la encargada (una sola página con menú y submenús) --- */
+.app.con-menu { max-width: 1300px; }
+.cuerpo { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
+.cuerpo main { min-width: 0; }
+.menu { background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 8px; position: sticky; top: 8px; }
+.menu .grupo { margin-bottom: 8px; }
+.menu .grupo-titulo { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #667085; padding: 6px 8px 2px; }
+.menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 7px 8px 7px 16px; border-radius: 6px; }
+.menu button:hover { background: #eef2ff; }
+.menu button.on { background: var(--azul); color: #fff; }
+.titulo-seccion { margin: 4px 0 12px; }
+.hamburguesa { display: none; font-size: 1.3rem; padding: 2px 10px; }
+.velo { display: none; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tarjeta { display: grid; gap: 6px; text-align: left; background: #fff; border: 1px solid var(--borde); border-radius: 8px; padding: 14px; }
+.tarjeta span { font-size: 0.85rem; color: #667085; }
+.tarjeta strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 800px) {
+  .cuerpo { grid-template-columns: 1fr; }
+  .hamburguesa { display: inline-block; }
+  .menu { position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 20; border-radius: 0; overflow-y: auto; transform: translateX(-100%); transition: transform 0.2s; }
+  .menu.abierto { transform: none; }
+  .velo { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); z-index: 10; }
+}
+@media print {
+  .cuerpo { display: block; }
+}
