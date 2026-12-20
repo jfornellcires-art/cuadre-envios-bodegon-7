@@ -55,11 +55,11 @@ describe('cuadreTurno', () => {
   it('marca faltante cuando falta dinero', () => {
     const c = cuadreTurno(
       turno({
-        efectivoContado: 90,
+        efectivoContado: 95,
         lineas: { ria: { recibos: 100, debitos: 0, cancelados: 5 } },
       }),
     )
-    expect(c.diferencia).toBe(-5)
+    expect(c.diferencia).toBe(-5) // los cancelados no cuentan: el total ya viene sin ellos
     expect(estadoCuadre(c.diferencia)).toBe('faltante')
   })
 })
@@ -100,23 +100,23 @@ describe('totales por compañía', () => {
   it('cash = total − débito y la caja cuadra', () => {
     // Ria: total 927 (cash + débito, con fee), débito 512 → cash 415. Cancelados 15.
     const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15 } } })
-    const c = cuadreTurno({ ...t, efectivoContado: 600 })
+    const c = cuadreTurno({ ...t, efectivoContado: 615 })
     expect(c.cashCobrado).toBe(415)
-    // Entregado = (600 − 200) + 512 + 15 = 927 → cuadrado
+    // Entregado = (615 − 200) + 512 = 927 → cuadrado (cancelados solo dato)
     expect(c.diferencia).toBe(0)
-    expect(cuadreTurno({ ...t, efectivoContado: 590 }).diferencia).toBe(-10)
+    expect(cuadreTurno({ ...t, efectivoContado: 605 }).diferencia).toBe(-10)
   })
 })
 
 describe('entregas (pagos en cash)', () => {
-  it('la caja = fondo + (total − débito) − entregas − cancelados', () => {
-    // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → caja 200 + 415 − 250 − 15 = 350
+  it('la caja = fondo + (total − débito) − entregas; los cancelados no se restan', () => {
+    // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → caja 200 + 415 − 250 = 365
     const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15, entregas: 250 } } })
-    const c = cuadreTurno({ ...t, efectivoContado: 350 })
-    expect(c.cashEsperado).toBe(150) // 927 − 512 − 15 − 250
-    expect(c.cash).toBe(150) // 350 − 200
+    const c = cuadreTurno({ ...t, efectivoContado: 365 })
+    expect(c.cashEsperado).toBe(165) // 927 − 512 − 250
+    expect(c.cash).toBe(165) // 365 − 200
     expect(c.diferencia).toBe(0)
-    expect(cuadreTurno({ ...t, efectivoContado: 340 }).diferencia).toBe(-10)
+    expect(cuadreTurno({ ...t, efectivoContado: 355 }).diferencia).toBe(-10)
   })
 
   it('avisa si las entregas pasan el fondo más el cash cobrado', () => {
