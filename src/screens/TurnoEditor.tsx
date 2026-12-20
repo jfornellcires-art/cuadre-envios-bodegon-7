@@ -1,4 +1,4 @@
-import { ETIQUETA_ESTADO, LINEA_VACIA, cuadreTurno, estadoCuadre } from '../calc'
+import { ETIQUETA_ESTADO, LINEA_VACIA, companiasVisibles, cuadreTurno, estadoCuadre } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, usd } from '../money'
 import type { Datos, LineaTurno, Turno } from '../types'
@@ -13,7 +13,7 @@ interface Props {
 export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
   const editable = turno.estado === 'abierto'
   const operadora = datos.operadoras.find((o) => o.id === turno.operadoraId)
-  const companias = datos.companias.filter((c) => c.activa)
+  const companias = companiasVisibles(datos.companias, [turno])
   const c = cuadreTurno(turno)
   const estado = estadoCuadre(c.diferencia)
 

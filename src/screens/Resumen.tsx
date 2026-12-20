@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
@@ -139,7 +139,7 @@ function columnasPorOperadora(datos: Datos, turnos: Turno[]): Columna[] {
 
 function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; turnos: Turno[] }) {
   const cols = columnasPorOperadora(datos, turnos)
-  const companias = datos.companias.filter((c) => c.activa)
+  const companias = companiasVisibles(datos.companias, turnos)
   const conDebitos = companias.filter((c) => c.tieneDebitos)
   const conCancelados = companias.filter((c) => c.tieneCancelados)
 
@@ -254,7 +254,7 @@ interface VistaDiaProps {
 }
 
 function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
-  const companias = datos.companias.filter((c) => c.activa)
+  const companias = companiasVisibles(datos.companias, turnos, resumen)
   const filas = filasDia(companias, turnos, resumen)
   const envios = filas.filter((f) => f.compania.tipo === 'envio')
   const otros = filas.filter((f) => f.compania.tipo === 'servicio')

@@ -9,9 +9,13 @@ dinero. La encargada ve el resumen del día con el formato de las pestañas CUAD
 - Montos escritos a mano (sin importar archivos de los portales por ahora).
 
 ## Tecnología y datos
-React + TypeScript + Vite. v1 guarda en el navegador (localStorage) con respaldo descargable.
-v2: base de datos en la nube (por ejemplo Supabase) y usuario por operadora. Toda la persistencia está en
-`src/store.ts` para poder cambiarla sin tocar las pantallas.
+React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáticos.
+- v1: guardaba en el navegador (localStorage).
+- v2: API en el mismo Worker (`worker/api.ts`) y base de datos Cloudflare D1. Los PIN se guardan
+  con hash; cada sesión dura 30 días; 5 PIN errados seguidos bloquean ese usuario 5 minutos.
+  Una operadora solo ve y cambia sus propios turnos y no puede cambiar un turno cerrado.
+  La encargada ve todo, cambia la configuración y los PIN, y puede reabrir turnos.
+  Las pantallas se refrescan cada 15 segundos.
 
 ## Datos (USD)
 | Registro | Campos |
