@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
+import { COMPANIAS_INICIALES } from './defaults'
+import type { Turno } from './types'
+
+const turno = (over: Partial<Turno> = {}): Turno => ({
+  id: 't1',
+  operadoraId: 'yanet',
+  fecha: '2026-12-19',
+  apertura: '08:00',
+  fondoInicial: 0,
+  efectivoContado: 0,
+  estado: 'abierto',
+  notas: '',
+  lineas: {},
+  ...over,
+})
+
+describe('cuadreTurno', () => {
+  // Columna YANET de la hoja del 19 de diciembre de 2026.
+  it('reproduce el sobrante de la hoja actual (Yanet, 19-dic)', () => {
+    const t = turno({
+      efectivoContado: 2132,
+      lineas: {
+        intermex: { recibos: 2907, envios: 0, debitos: 2312, cancelados: 0 },
+        vigo: { recibos: 1648.25, envios: 0, debitos: 640.21, cancelados: 0 },
+        moneygram: { recibos: 1648.25, envios: 0, debitos: 2020, cancelados: 0 },
+        ria: { recibos: 3733.06, envios: 0, debitos: 3277.86, cancelados: 0 },
+        boss: { recibos: 194.86, envios: 0, debitos: 0, cancelados: 0 },
+        'sin-pin': { recibos: 40, envios: 0, debitos: 0, cancelados: 0 },
+        copias: { recibos: 9, envios: 0, debitos: 0, cancelados: 0 },
+        viamericas: { recibos: 0, envios: 0, debitos: 171.24, cancelados: 0 },
+      },
+    })
+    const c = cuadreTurno(t)
+    expect(c.totalRecibos).toBe(10180.42)
+    expect(c.entregado).toBe(10553.31)
+    expect(c.diferencia).toBe(372.89)
+    expect(estadoCuadre(c.diferencia)).toBe('sobrante')
+  })
+
+  it('resta el fondo inicial del efectivo contado', () => {
+    const c = cuadreTurno(
+      turno({
+        fondoInicial: 200,
+        efectivoContado: 700,
+        lineas: { ria: { recibos: 500, envios: 1, debitos: 0, cancelados: 0 } },
+      }),
+    )
+    expect(c.cash).toBe(500)
+    expect(c.diferencia).toBe(0)
+    expect(estadoCuadre(c.diferencia)).toBe('cuadrado')
+  })
+
+  it('marca faltante cuando falta dinero', () => {
+    const c = cuadreTurno(
+      turno({
+        efectivoContado: 90,
+        lineas: { ria: { recibos: 100, envios: 1, debitos: 0, cancelados: 5 } },
+      }),
+    )
+    expect(c.diferencia).toBe(-5)
+    expect(estadoCuadre(c.diferencia)).toBe('faltante')
+  })
+})
+
+describe('filasDia', () => {
+  it('suma recibos de todos los turnos y calcula profit = IN − OUT', () => {
+    const t1 = turno({ lineas: { intermex: { recibos: 2907, envios: 10, debitos: 0, cancelados: 0 } } })
+    const t2 = turno({
+      id: 't2',
+      lineas: { intermex: { recibos: 2503.73, envios: 13, debitos: 0, cancelados: 0 } },
+    })
+    const filas = filasDia(COMPANIAS_INICIALES, [t1, t2], {
+      fecha: '2026-12-19',
+      out: { intermex: 5319.28 },
+      deposito: 0,
+      bolsas: [],
+    })
+    const intermex = filas.find((f) => f.compania.id === 'intermex')!
+    expect(intermex.in).toBe(5410.73)
+    expect(intermex.profit).toBe(91.45)
+    expect(intermex.envios).toBe(23)
+    expect(totalesDia(filas).profit).toBe(91.45)
+  })
+})
