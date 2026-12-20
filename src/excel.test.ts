@@ -14,14 +14,14 @@ const turnoYanet: Turno = {
   estado: 'cerrado',
   notas: '',
   lineas: {
-    intermex: { recibos: 2907, envios: 10, debitos: 2312, cancelados: 0 },
-    vigo: { recibos: 1648.25, envios: 5, debitos: 640.21, cancelados: 0 },
-    moneygram: { recibos: 1648.25, envios: 4, debitos: 2020, cancelados: 0 },
-    ria: { recibos: 3733.06, envios: 12, debitos: 3277.86, cancelados: 0 },
-    boss: { recibos: 194.86, envios: 0, debitos: 0, cancelados: 0 },
-    'sin-pin': { recibos: 40, envios: 0, debitos: 0, cancelados: 0 },
-    copias: { recibos: 9, envios: 0, debitos: 0, cancelados: 0 },
-    viamericas: { recibos: 0, envios: 0, debitos: 171.24, cancelados: 0 },
+    intermex: { recibos: 2907, debitos: 2312, cancelados: 0 },
+    vigo: { recibos: 1648.25, debitos: 640.21, cancelados: 0 },
+    moneygram: { recibos: 1648.25, debitos: 2020, cancelados: 0 },
+    ria: { recibos: 3733.06, debitos: 3277.86, cancelados: 0 },
+    boss: { recibos: 194.86, debitos: 0, cancelados: 0 },
+    'sin-pin': { recibos: 40, debitos: 0, cancelados: 0 },
+    copias: { recibos: 9, debitos: 0, cancelados: 0 },
+    viamericas: { recibos: 0, debitos: 171.24, cancelados: 0 },
   },
 }
 
@@ -62,7 +62,7 @@ describe('Excel del cierre', () => {
   it('arma DIA con IN / OUT / PROFIT y depósito', () => {
     const [, dia] = hojasCierre(datosEjemplo, '2026-12-19')
     const filas = filasDe(dia)
-    expect(filas.find((f) => f[0] === 'INTERMEX')?.slice(0, 5)).toEqual(['INTERMEX', 2907, 2850, 57, 'SEND 10'])
+    expect(filas.find((f) => f[0] === 'INTERMEX')?.slice(0, 5)).toEqual(['INTERMEX', 2907, 2850, 57, null])
     expect(filas.find((f) => f[0] === 'DEPOSITO')?.[2]).toBe(1114.69)
   })
 })

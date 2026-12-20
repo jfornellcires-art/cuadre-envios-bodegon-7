@@ -154,8 +154,7 @@ function turnoValido(t: unknown): t is Turno {
     fechaValida(x.fecha) &&
     (x.estado === 'abierto' || x.estado === 'cerrado') &&
     typeof x.lineas === 'object' &&
-    x.lineas !== null &&
-    (x.operaciones === undefined || Array.isArray(x.operaciones))
+    x.lineas !== null
   )
 }
 
