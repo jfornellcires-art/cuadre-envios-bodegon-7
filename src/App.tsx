@@ -67,7 +67,13 @@ export default function App() {
             ☰
           </button>
         )}
-        <h1>Cuadre de envíos · Bodegón #7</h1>
+        <div className="marca">
+          <div className="logo" aria-hidden="true">
+            <small>SUPERMERCADOS</small>
+            <b>EL BODEGÓN</b>
+          </div>
+          <h1>Cuadre de envíos · #7</h1>
+        </div>
         {sesion && (
           <div className="usuario">
             <span>{nombre}</span>
