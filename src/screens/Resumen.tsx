@@ -3,6 +3,7 @@ import { LINEA_VACIA, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_EST
 import type { FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
+import { descargarCierreExcel } from '../excel'
 import { descargarCSV } from '../store'
 import type { Bolsa, Compania, Datos, LineaTurno, ResumenDia, Turno } from '../types'
 
@@ -23,6 +24,7 @@ const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno)
 
 export function Resumen({ datos, actualizar, vista }: Props) {
   const [fecha, setFecha] = useState(hoy())
+  const [exportando, setExportando] = useState(false)
 
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
@@ -38,7 +40,25 @@ export function Resumen({ datos, actualizar, vista }: Props) {
         <label>
           Fecha <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </label>
-        <button onClick={() => window.print()}>Imprimir</button>
+        <div className="acciones-head">
+          <button
+            className="primary"
+            disabled={turnos.length === 0 || exportando}
+            onClick={async () => {
+              setExportando(true)
+              try {
+                await descargarCierreExcel(datos, fecha)
+              } catch (e) {
+                window.alert(`No se pudo crear el Excel: ${e instanceof Error ? e.message : 'error'}`)
+              } finally {
+                setExportando(false)
+              }
+            }}
+          >
+            {exportando ? 'Creando Excel…' : 'Exportar Excel del cierre'}
+          </button>
+          <button onClick={() => window.print()}>Imprimir</button>
+        </div>
       </div>
 
       {abiertos.length > 0 && (
