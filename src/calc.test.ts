@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, conOperaciones, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
+import { companiasVisibles, conOperaciones, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Operacion, Turno } from './types'
 
@@ -135,5 +135,43 @@ describe('operaciones una por una', () => {
     t = conOperaciones(t, 'ria', [])
     expect(t.lineas.ria.recibos).toBe(0)
     expect(t.operaciones).toEqual([])
+  })
+})
+
+describe('revisarCierre', () => {
+  const op = (o: Partial<Operacion>): Operacion => ({
+    id: Math.random().toString(36),
+    companiaId: 'ria',
+    tipo: 'cash',
+    monto: 100,
+    fee: 5,
+    confirmacion: 'A1',
+    hora: '09:00',
+    ...o,
+  })
+
+  it('no deja cerrar un turno vacío ni sin efectivo contado', () => {
+    expect(revisarCierre(turno(), COMPANIAS_INICIALES).errores).toContain('No hay ninguna operación entrada en el turno.')
+    const t = conOperaciones(turno({ fondoInicial: 100 }), 'ria', [op({})])
+    expect(revisarCierre(t, COMPANIAS_INICIALES).errores).toContain('Falta el efectivo contado al cierre.')
+  })
+
+  it('un turno cuadrado y normal no tiene avisos', () => {
+    const t = conOperaciones(turno({ fondoInicial: 100, efectivoContado: 205 }), 'ria', [op({})])
+    expect(revisarCierre(t, COMPANIAS_INICIALES)).toEqual({ errores: [], avisos: [] })
+  })
+
+  it('avisa de montos dudosos y diferencias grandes', () => {
+    const t = conOperaciones(turno({ efectivoContado: 3000 }), 'ria', [
+      op({ monto: 3500, fee: 10, confirmacion: 'X1' }),
+      op({ monto: 50, fee: 20, confirmacion: 'X2' }),
+      op({ monto: 50, fee: 2, confirmacion: 'X2' }),
+    ])
+    const r = revisarCierre(t, COMPANIAS_INICIALES)
+    expect(r.errores).toEqual([])
+    expect(r.avisos.some((a) => a.startsWith('Monto alto en Ria #X1'))).toBe(true)
+    expect(r.avisos.some((a) => a.includes('fee de Ria #X2'))).toBe(true)
+    expect(r.avisos.some((a) => a.includes('X2 está repetida'))).toBe(true)
+    expect(r.avisos.some((a) => a.startsWith('Faltante de'))).toBe(true)
   })
 })

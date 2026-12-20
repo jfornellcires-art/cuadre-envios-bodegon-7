@@ -12,12 +12,13 @@ import { PinEncargada } from './screens/PinEncargada'
 import { AutorizarEquipo } from './screens/AutorizarEquipo'
 import { Equipos } from './screens/Equipos'
 
-const leerSeccion = (): Seccion => (window.location.hash.slice(1) as Seccion) || 'inicio'
+/** Sección de la dirección (#...); null si no hay ninguna. */
+const leerSeccion = (): Seccion | null => (window.location.hash.slice(1) as Seccion) || null
 
 export default function App() {
   const { datos, sesion, operadoraBase, cargando, aviso, actualizar, recargar, iniciar, salir, desbloquear, bloquear } =
     useNube()
-  const [seccion, setSeccion] = useState<Seccion>(leerSeccion)
+  const [seccion, setSeccion] = useState<Seccion | null>(leerSeccion)
   const [menuAbierto, setMenuAbierto] = useState(false)
   // ¿Este equipo está autorizado? null = verificando.
   const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
@@ -48,7 +49,8 @@ export default function App() {
   // Operadora de este equipo: la que entró, o la que desbloqueó el menú de encargada.
   const base = sesion?.tipo === 'operadora' ? sesion.operadoraId : operadoraBase
   const vista: VistaMenu = base ? 'ambos' : 'admin'
-  const actual = seccionPermitida(vista, seccion)
+  // Sin sección en la dirección: la operadora empieza en su turno; la encargada en el panel.
+  const actual = seccionPermitida(vista, seccion ?? (sesion?.tipo === 'operadora' ? 'turno/mio' : 'inicio'))
   const pidePin = !esAdmin && esDeEncargada(actual)
   const nombreDe = (id: string | null) => datos?.operadoras.find((o) => o.id === id)?.nombre
   const nombre = !sesion
