@@ -50,6 +50,41 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
 
   const setOp = (id: string, cambio: Partial<Operadora>) =>
     actualizar((d) => ({ ...d, operadoras: d.operadoras.map((o) => (o.id === id ? { ...o, ...cambio } : o)) }))
+  const companiaEnUso = (id: string) =>
+    datos.turnos.some((t) => {
+      const l = t.lineas[id]
+      return !!l && (l.recibos || l.envios || l.debitos || l.cancelados)
+    }) ||
+    Object.values(datos.resumenes).some((r) => !!r.out[id] || r.bolsas.some((b) => b.companiaId === id))
+
+  const eliminarCo = (c: Compania) => {
+    if (companiaEnUso(c.id)) {
+      if (
+        window.confirm(
+          `${c.nombre} tiene montos guardados en turnos anteriores, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Dejará de salir en los turnos nuevos, pero se mantiene en los reportes viejos.`,
+        )
+      )
+        setCo(c.id, { activa: false })
+      return
+    }
+    if (window.confirm(`¿Eliminar ${c.nombre}?`))
+      actualizar((d) => ({ ...d, companias: d.companias.filter((x) => x.id !== c.id) }))
+  }
+
+  const eliminarOp = (o: Operadora) => {
+    if (datos.turnos.some((t) => t.operadoraId === o.id)) {
+      if (
+        window.confirm(
+          `${o.nombre} tiene turnos guardados, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Ya no podrá entrar, pero sus turnos se mantienen.`,
+        )
+      )
+        setOp(o.id, { activa: false })
+      return
+    }
+    if (window.confirm(`¿Eliminar a ${o.nombre}?`))
+      actualizar((d) => ({ ...d, operadoras: d.operadoras.filter((x) => x.id !== o.id) }))
+  }
+
   const setCo = (id: string, cambio: Partial<Compania>) =>
     actualizar((d) => ({ ...d, companias: d.companias.map((c) => (c.id === id ? { ...c, ...cambio } : c)) }))
 
@@ -140,6 +175,7 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
               <th>Nombre</th>
               <th>Cambiar PIN</th>
               <th>Activa</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -153,6 +189,9 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
                 </td>
                 <td>
                   <input type="checkbox" checked={o.activa} onChange={(e) => setOp(o.id, { activa: e.target.checked })} />
+                </td>
+                <td>
+                  <button onClick={() => eliminarOp(o)}>Eliminar</button>
                 </td>
               </tr>
             ))}
@@ -174,6 +213,7 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
               <th>Débitos</th>
               <th>Cancelados</th>
               <th>Activa</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -200,6 +240,9 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
                 </td>
                 <td>
                   <input type="checkbox" checked={c.activa} onChange={(e) => setCo(c.id, { activa: e.target.checked })} />
+                </td>
+                <td>
+                  <button onClick={() => eliminarCo(c)}>Eliminar</button>
                 </td>
               </tr>
             ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
+import { companiasVisibles, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Turno } from './types'
 
@@ -82,5 +82,17 @@ describe('filasDia', () => {
     expect(intermex.profit).toBe(91.45)
     expect(intermex.envios).toBe(23)
     expect(totalesDia(filas).profit).toBe(91.45)
+  })
+})
+
+describe('companiasVisibles', () => {
+  it('oculta compañías desactivadas sin montos y muestra las que tienen montos', () => {
+    const cs = [
+      { id: 'a', nombre: 'A', tipo: 'envio' as const, tieneDebitos: false, tieneCancelados: false, activa: true },
+      { id: 'b', nombre: 'B', tipo: 'envio' as const, tieneDebitos: false, tieneCancelados: false, activa: false },
+      { id: 'c', nombre: 'C', tipo: 'envio' as const, tieneDebitos: false, tieneCancelados: false, activa: false },
+    ]
+    const t = turno({ lineas: { b: { recibos: 10, envios: 1, debitos: 0, cancelados: 0 } } })
+    expect(companiasVisibles(cs, [t]).map((c) => c.id)).toEqual(['a', 'b'])
   })
 })

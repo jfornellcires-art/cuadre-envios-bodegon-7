@@ -85,3 +85,16 @@ export function totalesDia(filas: FilaDia[]) {
   const suma = (k: 'in' | 'out' | 'profit') => r2(filas.reduce((a, f) => a + f[k], 0))
   return { in: suma('in'), out: suma('out'), profit: suma('profit') }
 }
+
+/** Compañías a mostrar: las activas y las desactivadas que tienen montos en estos turnos. */
+export function companiasVisibles(companias: Compania[], turnos: Turno[], resumen?: ResumenDia): Compania[] {
+  return companias.filter(
+    (c) =>
+      c.activa ||
+      turnos.some((t) => {
+        const l = t.lineas[c.id]
+        return !!l && !!(l.recibos || l.envios || l.debitos || l.cancelados)
+      }) ||
+      !!resumen?.out[c.id],
+  )
+}
