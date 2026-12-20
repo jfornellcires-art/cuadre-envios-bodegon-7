@@ -45,7 +45,7 @@ export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Pro
       <div className="card abrir">
         <h2>{esAdmin ? 'Esta operadora no tiene un turno abierto' : 'No tiene un turno abierto'}</h2>
         <label>
-          Fondo inicial de caja (si no usa fondo, deje 0)
+          Fondo inicial de caja (solo dato; al cierre se cuenta sin el fondo)
           <MoneyInput value={fondo} onChange={setFondo} />
         </label>
         <button className="primary" onClick={abrir}>
