@@ -32,3 +32,10 @@ npm run dev      # abre la app en http://localhost:5173
 npm test         # pruebas del cálculo del cuadre
 npm run build    # genera la versión final en dist/
 ```
+
+## Publicar en Cloudflare Pages
+
+- Framework preset: **React (Vite)**
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Versión de Node: la toma de `.nvmrc` (22)
