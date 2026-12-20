@@ -3,6 +3,10 @@ name = "cuadre-envios-bodegon-7"
 main = "worker/index.ts"
 compatibility_date = "2026-12-01"
 
+# Cloudflare construye la app (dist/) antes de publicar.
+[build]
+command = "npm run build"
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
@@ -13,3 +17,9 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "cuadre-bodegon"
 database_id = "be2f50f2-bb04-412d-8131-42e19a59d819"
+
+# Base aparte para las vistas previas de los PR (no toca los datos reales).
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "cuadre-bodegon-preview"
+database_id = "0e7f4c08-f36c-4304-8801-ba9da295e12b"
