@@ -1,0 +1,391 @@
+import type { CellObject, Row, Sheet } from "write-excel-file/browser";
+import {
+  LINEA_VACIA,
+  companiasVisibles,
+  cuadreTurno,
+  estadoCuadre,
+  ETIQUETA_ESTADO,
+  filasDia,
+  totalesDia,
+} from "./calc";
+import type { FilaDia } from "./calc";
+import { r2 } from "./money";
+import type { Datos, LineaTurno, ResumenDia, Turno } from "./types";
+
+/**
+ * Cierre del día en Excel, con el mismo orden y colores de la hoja "CUADRE DIARIO" que usaba la oficina:
+ * una pestaña CUADRE DIARIO (compañías × operadoras) y una pestaña DIA (IN / OUT / PROFIT).
+ */
+
+const VERDE = "#C4D79B"; // encabezados y nombres de compañías
+const LILA = "#CCC0DA"; // columnas de operadoras
+const AMARILLO = "#FFFF99"; // totales
+const AZUL = "#B7DEE8"; // ganancia y depósito
+const ROJO = "#C00000";
+const MONEDA = "#,##0.00";
+const AMARILLO_NEGRITA = {
+  backgroundColor: AMARILLO,
+  fontWeight: "bold",
+} as const;
+const BORDE = { borderStyle: "thin", borderColor: "#808080" };
+
+const DIAS = [
+  "SUNDAY",
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+];
+const MESES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export function tituloFecha(fecha: string) {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const dia = new Date(y, m - 1, d).getDay();
+  return { dia: DIAS[dia], fecha: `${MESES[m - 1]} ${d} ${y}` };
+}
+
+type Estilo = Record<string, unknown>;
+const txt = (value: string, estilo: Estilo = {}) =>
+  ({ value, type: String, ...BORDE, ...estilo }) as CellObject;
+const num = (value: number, estilo: Estilo = {}) =>
+  ({
+    value: r2(value),
+    type: Number,
+    format: MONEDA,
+    ...BORDE,
+    ...estilo,
+  }) as CellObject;
+const vacio = (estilo: Estilo = {}) =>
+  ({ value: null, ...BORDE, ...estilo }) as unknown as CellObject;
+const enc = (value: string, extra: Estilo = {}) =>
+  txt(value, {
+    fontWeight: "bold",
+    backgroundColor: VERDE,
+    align: "center",
+    ...extra,
+  });
+
+const sumaLinea = (
+  turnos: Turno[],
+  companiaId: string,
+  campo: keyof LineaTurno,
+) =>
+  r2(
+    turnos.reduce(
+      (a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0),
+      0,
+    ),
+  );
+
+export function hojaCuadre(
+  datos: Datos,
+  fecha: string,
+  turnos: Turno[],
+): Sheet<never> {
+  const ids = [...new Set(turnos.map((t) => t.operadoraId))];
+  const cols = ids.map((id) => ({
+    nombre: (
+      datos.operadoras.find((o) => o.id === id)?.nombre ?? "¿?"
+    ).toUpperCase(),
+    turnos: turnos.filter((t) => t.operadoraId === id),
+  }));
+  const companias = companiasVisibles(datos.companias, turnos);
+  const n = cols.length;
+  const t = tituloFecha(fecha);
+
+  const fila = (
+    etiqueta: CellObject,
+    vals: number[],
+    estiloNum: Estilo = {},
+  ): Row => [
+    etiqueta,
+    ...vals.map((v) => num(v, { backgroundColor: LILA, ...estiloNum })),
+    num(r2(vals.reduce((a, b) => a + b, 0)), {
+      backgroundColor: VERDE,
+      fontWeight: "bold",
+    }),
+  ];
+  const nombreCo = (s: string, extra: Estilo = {}) =>
+    txt(s.toUpperCase(), {
+      fontWeight: "bold",
+      backgroundColor: VERDE,
+      ...extra,
+    });
+
+  const cuadres = cols.map((c) => {
+    const cs = c.turnos.map(cuadreTurno);
+    const s = (
+      k:
+        | "totalRecibos"
+        | "cash"
+        | "totalDebitos"
+        | "totalCancelados"
+        | "entregado"
+        | "diferencia",
+    ) => r2(cs.reduce((a, x) => a + x[k], 0));
+    return {
+      recibos: s("totalRecibos"),
+      cash: s("cash"),
+      debitos: s("totalDebitos"),
+      cancelados: s("totalCancelados"),
+      entregado: s("entregado"),
+      diferencia: s("diferencia"),
+    };
+  });
+  const totalDif = r2(cuadres.reduce((a, c) => a + c.diferencia, 0));
+  const conDebitos = companias.filter((co) => co.tieneDebitos);
+  const conCancelados = companias.filter((co) => co.tieneCancelados);
+
+  const data: Row[] = [
+    [
+      txt(t.dia, { fontWeight: "bold", fontSize: 14 }),
+      txt(t.fecha, {
+        fontWeight: "bold",
+        fontSize: 14,
+        align: "center",
+        columnSpan: n + 1,
+      }),
+      ...Array(n).fill(null),
+    ],
+    [
+      enc("COMPANY"),
+      ...cols.map((c) => enc(c.nombre, { backgroundColor: LILA })),
+      enc("SUBTOTAL"),
+    ],
+    ...companias.map((co) =>
+      fila(
+        nombreCo(co.nombre),
+        cols.map((c) => sumaLinea(c.turnos, co.id, "recibos")),
+      ),
+    ),
+    fila(
+      nombreCo("TOTAL RECIBOS", { backgroundColor: AMARILLO }),
+      cuadres.map((c) => c.recibos),
+      AMARILLO_NEGRITA,
+    ),
+    [],
+    fila(
+      nombreCo("CASH"),
+      cuadres.map((c) => c.cash),
+    ),
+    ...conDebitos.map((co) =>
+      fila(
+        nombreCo(`DEBITOS ${co.nombre}`, { textColor: ROJO }),
+        cols.map((c) => sumaLinea(c.turnos, co.id, "debitos")),
+      ),
+    ),
+    fila(
+      nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
+      cuadres.map((c) => r2(c.cash + c.debitos)),
+      AMARILLO_NEGRITA,
+    ),
+    [],
+    ...conCancelados.map((co) =>
+      fila(
+        nombreCo(`CANCELADOS ${co.nombre}`),
+        cols.map((c) => sumaLinea(c.turnos, co.id, "cancelados")),
+      ),
+    ),
+    fila(
+      nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
+      cuadres.map((c) => c.cancelados),
+      AMARILLO_NEGRITA,
+    ),
+    [],
+    fila(
+      nombreCo("TOTAL", { backgroundColor: AMARILLO }),
+      cuadres.map((c) => c.entregado),
+      AMARILLO_NEGRITA,
+    ),
+    [
+      txt("SOBRANTE / FALTANTE", {
+        fontWeight: "bold",
+        backgroundColor: "#00B050",
+        textColor: "#FFFFFF",
+      }),
+      ...cuadres.map((c) =>
+        num(c.diferencia, {
+          fontWeight: "bold",
+          backgroundColor: LILA,
+          textColor:
+            estadoCuadre(c.diferencia) === "faltante" ? ROJO : "#006100",
+        }),
+      ),
+      num(totalDif, {
+        fontWeight: "bold",
+        backgroundColor: "#00B050",
+        textColor: "#FFFFFF",
+      }),
+    ],
+    [
+      txt("RESULTADO", { fontWeight: "bold" }),
+      ...cuadres.map((c) =>
+        txt(ETIQUETA_ESTADO[estadoCuadre(c.diferencia)], { align: "center" }),
+      ),
+      txt(ETIQUETA_ESTADO[estadoCuadre(totalDif)], {
+        align: "center",
+        fontWeight: "bold",
+      }),
+    ],
+  ];
+
+  return {
+    sheet: `CUADRE DIARIO ${Number(fecha.slice(8))}`,
+    data,
+    columns: [{ width: 26 }, ...cols.map(() => ({ width: 14 })), { width: 14 }],
+    stickyRowsCount: 2,
+  };
+}
+
+export function hojaDia(
+  datos: Datos,
+  fecha: string,
+  turnos: Turno[],
+  resumen: ResumenDia | undefined,
+): Sheet<never> {
+  const companias = companiasVisibles(datos.companias, turnos, resumen);
+  const filas = filasDia(companias, turnos, resumen);
+  const envios = filas.filter((f) => f.compania.tipo === "envio");
+  const otros = filas.filter((f) => f.compania.tipo === "servicio");
+  const tE = totalesDia(envios);
+  const tO = totalesDia(otros);
+  const ganancia = r2(tE.profit + tO.profit);
+  const t = tituloFecha(fecha);
+  const filaDia = (f: FilaDia): Row => [
+    txt(f.compania.nombre.toUpperCase(), {
+      fontWeight: "bold",
+      backgroundColor: VERDE,
+    }),
+    num(f.in),
+    num(f.out),
+    num(f.profit, { fontWeight: "bold" }),
+    f.envios
+      ? txt(`SEND ${f.envios}`, { textColor: ROJO, align: "center" })
+      : vacio(),
+  ];
+  const total = (
+    etq: string,
+    x: { in: number; out: number; profit: number },
+  ): Row => [
+    txt(etq, { fontWeight: "bold", backgroundColor: AMARILLO }),
+    num(x.in, AMARILLO_NEGRITA),
+    num(x.out, AMARILLO_NEGRITA),
+    num(x.profit, AMARILLO_NEGRITA),
+    vacio({ backgroundColor: AMARILLO }),
+  ];
+  const nombre = (id: string) =>
+    datos.companias.find((c) => c.id === id)?.nombre.toUpperCase() ?? "";
+
+  const data: Row[] = [
+    [
+      txt(t.dia, { fontWeight: "bold", fontSize: 14 }),
+      txt(t.fecha, {
+        fontWeight: "bold",
+        fontSize: 14,
+        align: "center",
+        columnSpan: 4,
+      }),
+      null,
+      null,
+      null,
+    ],
+    [
+      enc("COMPANY"),
+      enc("IN"),
+      enc("OUT"),
+      enc("PROFIT"),
+      enc("OBSERVACIONES", { backgroundColor: LILA }),
+    ],
+    ...envios.map(filaDia),
+    total("TOTAL", tE),
+    [],
+    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("#")],
+    ...otros.map(filaDia),
+    total("TOTAL", tO),
+    [],
+    [
+      txt("GANANCIA BODEGON", {
+        fontWeight: "bold",
+        backgroundColor: AZUL,
+        columnSpan: 2,
+      }),
+      null,
+      num(ganancia, { fontWeight: "bold" }),
+    ],
+    [
+      txt("DEPOSITO", {
+        fontWeight: "bold",
+        backgroundColor: AZUL,
+        columnSpan: 2,
+      }),
+      null,
+      num(resumen?.deposito ?? 0, { fontWeight: "bold" }),
+    ],
+    [],
+    [
+      enc("COMPANY", { backgroundColor: LILA }),
+      enc("CASH", { backgroundColor: LILA }),
+      enc("# BAG", { backgroundColor: LILA }),
+      enc("COUNT", { backgroundColor: LILA }),
+      enc("VERIFY", { backgroundColor: LILA }),
+      enc("NOTES", { backgroundColor: LILA }),
+    ],
+    ...(resumen?.bolsas ?? []).map(
+      (b): Row => [
+        txt(nombre(b.companiaId), { fontWeight: "bold" }),
+        num(b.cash),
+        txt(b.numero),
+        txt(b.contadoPor.toUpperCase(), { align: "center" }),
+        txt(b.verificado ? "OK" : "", { align: "center" }),
+        txt(b.notas),
+      ],
+    ),
+  ];
+
+  return {
+    sheet: `DIA ${Number(fecha.slice(8))}`,
+    data,
+    columns: [
+      { width: 22 },
+      { width: 14 },
+      { width: 14 },
+      { width: 14 },
+      { width: 18 },
+      { width: 24 },
+    ],
+    stickyRowsCount: 2,
+  };
+}
+
+/** Las dos pestañas del cierre de un día. */
+export function hojasCierre(datos: Datos, fecha: string): Sheet<never>[] {
+  const turnos = datos.turnos.filter((t) => t.fecha === fecha);
+  return [
+    hojaCuadre(datos, fecha, turnos),
+    hojaDia(datos, fecha, turnos, datos.resumenes[fecha]),
+  ];
+}
+
+/** Genera y descarga el archivo .xlsx (la librería se carga solo cuando se usa). */
+export async function descargarCierreExcel(datos: Datos, fecha: string) {
+  const { default: writeExcelFile } = await import("write-excel-file/browser");
+  await writeExcelFile(hojasCierre(datos, fecha), {
+    fontFamily: "Calibri",
+    fontSize: 11,
+  }).toFile(`CUADRE DIARIO ${fecha}.xlsx`);
+}

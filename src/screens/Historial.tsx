@@ -7,15 +7,17 @@ import { TurnoEditor } from './TurnoEditor'
 interface Props {
   datos: Datos
   actualizar: (fn: (d: Datos) => Datos) => void
+  soloAbiertos?: boolean
 }
 
-export function Historial({ datos, actualizar }: Props) {
+export function Historial({ datos, actualizar, soloAbiertos }: Props) {
   const [operadora, setOperadora] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [abiertoId, setAbiertoId] = useState<string | null>(null)
 
   const lista = datos.turnos
+    .filter((t) => !soloAbiertos || t.estado === 'abierto')
     .filter((t) => !operadora || t.operadoraId === operadora)
     .filter((t) => !desde || t.fecha >= desde)
     .filter((t) => !hasta || t.fecha <= hasta)
@@ -35,7 +37,7 @@ export function Historial({ datos, actualizar }: Props) {
 
   return (
     <div className="card">
-      <h2>Historial de turnos</h2>
+      <h2>{soloAbiertos ? 'Turnos abiertos ahora' : 'Historial de turnos'}</h2>
       <div className="filtros">
         <label>
           Operadora

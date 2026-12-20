@@ -1,27 +1,34 @@
-import { useRef, useState } from 'react'
-import { nuevoId } from '../money'
-import { cambiarPin, datosV1, descargarRespaldo, importarRespaldo, olvidarV1 } from '../store'
-import type { Compania, Datos, Operadora } from '../types'
+import { useRef, useState } from "react";
+import { nuevoId } from "../money";
+import {
+  cambiarPin,
+  datosV1,
+  descargarRespaldo,
+  importarRespaldo,
+  olvidarV1,
+} from "../store";
+import type { Compania, Datos, Operadora } from "../types";
 
 interface Props {
-  datos: Datos
-  actualizar: (fn: (d: Datos) => Datos) => void
-  recargar: () => Promise<void>
+  datos: Datos;
+  actualizar: (fn: (d: Datos) => Datos) => void;
+  recargar: () => Promise<void>;
+  parte: "operadoras" | "companias" | "cuenta";
 }
 
 /** Campo para poner un PIN nuevo; el PIN actual nunca se muestra. */
 function CambiarPin({ id }: { id: string }) {
-  const [pin, setPin] = useState('')
-  const [msg, setMsg] = useState('')
+  const [pin, setPin] = useState("");
+  const [msg, setMsg] = useState("");
   const guardar = async () => {
     try {
-      await cambiarPin(id, pin)
-      setPin('')
-      setMsg('Guardado')
+      await cambiarPin(id, pin);
+      setPin("");
+      setMsg("Guardado");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Error')
+      setMsg(e instanceof Error ? e.message : "Error");
     }
-  }
+  };
   return (
     <span className="pin">
       <input
@@ -30,8 +37,8 @@ function CambiarPin({ id }: { id: string }) {
         maxLength={8}
         placeholder="PIN nuevo"
         onChange={(e) => {
-          setPin(e.target.value.replace(/\D/g, ''))
-          setMsg('')
+          setPin(e.target.value.replace(/\D/g, ""));
+          setMsg("");
         }}
       />
       <button disabled={pin.length < 4} onClick={() => void guardar()}>
@@ -39,23 +46,30 @@ function CambiarPin({ id }: { id: string }) {
       </button>
       {msg && <small>{msg}</small>}
     </span>
-  )
+  );
 }
 
-export function Configuracion({ datos, actualizar, recargar }: Props) {
-  const [v1, setV1] = useState(datosV1)
-  const [nuevaOp, setNuevaOp] = useState('')
-  const [nuevaCo, setNuevaCo] = useState('')
-  const archivo = useRef<HTMLInputElement>(null)
+export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
+  const [v1, setV1] = useState(datosV1);
+  const [nuevaOp, setNuevaOp] = useState("");
+  const [nuevaCo, setNuevaCo] = useState("");
+  const archivo = useRef<HTMLInputElement>(null);
 
   const setOp = (id: string, cambio: Partial<Operadora>) =>
-    actualizar((d) => ({ ...d, operadoras: d.operadoras.map((o) => (o.id === id ? { ...o, ...cambio } : o)) }))
+    actualizar((d) => ({
+      ...d,
+      operadoras: d.operadoras.map((o) =>
+        o.id === id ? { ...o, ...cambio } : o,
+      ),
+    }));
   const companiaEnUso = (id: string) =>
     datos.turnos.some((t) => {
-      const l = t.lineas[id]
-      return !!l && (l.recibos || l.envios || l.debitos || l.cancelados)
+      const l = t.lineas[id];
+      return !!l && (l.recibos || l.envios || l.debitos || l.cancelados);
     }) ||
-    Object.values(datos.resumenes).some((r) => !!r.out[id] || r.bolsas.some((b) => b.companiaId === id))
+    Object.values(datos.resumenes).some(
+      (r) => !!r.out[id] || r.bolsas.some((b) => b.companiaId === id),
+    );
 
   const eliminarCo = (c: Compania) => {
     if (companiaEnUso(c.id)) {
@@ -64,12 +78,15 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
           `${c.nombre} tiene montos guardados en turnos anteriores, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Dejará de salir en los turnos nuevos, pero se mantiene en los reportes viejos.`,
         )
       )
-        setCo(c.id, { activa: false })
-      return
+        setCo(c.id, { activa: false });
+      return;
     }
     if (window.confirm(`¿Eliminar ${c.nombre}?`))
-      actualizar((d) => ({ ...d, companias: d.companias.filter((x) => x.id !== c.id) }))
-  }
+      actualizar((d) => ({
+        ...d,
+        companias: d.companias.filter((x) => x.id !== c.id),
+      }));
+  };
 
   const eliminarOp = (o: Operadora) => {
     if (datos.turnos.some((t) => t.operadoraId === o.id)) {
@@ -78,58 +95,84 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
           `${o.nombre} tiene turnos guardados, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Ya no podrá entrar, pero sus turnos se mantienen.`,
         )
       )
-        setOp(o.id, { activa: false })
-      return
+        setOp(o.id, { activa: false });
+      return;
     }
     if (window.confirm(`¿Eliminar a ${o.nombre}?`))
-      actualizar((d) => ({ ...d, operadoras: d.operadoras.filter((x) => x.id !== o.id) }))
-  }
+      actualizar((d) => ({
+        ...d,
+        operadoras: d.operadoras.filter((x) => x.id !== o.id),
+      }));
+  };
 
   const setCo = (id: string, cambio: Partial<Compania>) =>
-    actualizar((d) => ({ ...d, companias: d.companias.map((c) => (c.id === id ? { ...c, ...cambio } : c)) }))
-
-  const agregarOp = () => {
-    if (!nuevaOp.trim()) return
     actualizar((d) => ({
       ...d,
-      operadoras: [...d.operadoras, { id: nuevoId(), nombre: nuevaOp.trim(), pin: '1234', activa: true }],
-    }))
-    setNuevaOp('')
-  }
+      companias: d.companias.map((c) =>
+        c.id === id ? { ...c, ...cambio } : c,
+      ),
+    }));
+
+  const agregarOp = () => {
+    if (!nuevaOp.trim()) return;
+    actualizar((d) => ({
+      ...d,
+      operadoras: [
+        ...d.operadoras,
+        { id: nuevoId(), nombre: nuevaOp.trim(), pin: "1234", activa: true },
+      ],
+    }));
+    setNuevaOp("");
+  };
   const agregarCo = () => {
-    if (!nuevaCo.trim()) return
+    if (!nuevaCo.trim()) return;
     actualizar((d) => ({
       ...d,
       companias: [
         ...d.companias,
-        { id: nuevoId(), nombre: nuevaCo.trim(), tipo: 'envio', tieneDebitos: false, tieneCancelados: false, activa: true },
+        {
+          id: nuevoId(),
+          nombre: nuevaCo.trim(),
+          tipo: "envio",
+          tieneDebitos: false,
+          tieneCancelados: false,
+          activa: true,
+        },
       ],
-    }))
-    setNuevaCo('')
-  }
+    }));
+    setNuevaCo("");
+  };
 
   const importar = async (d: Datos) => {
-    if (!window.confirm('Esto carga los turnos del respaldo y reemplaza compañías y operadoras. ¿Continuar?')) return false
+    if (
+      !window.confirm(
+        "Esto carga los turnos del respaldo y reemplaza compañías y operadoras. ¿Continuar?",
+      )
+    )
+      return false;
     try {
-      const r = await importarRespaldo(d)
-      await recargar()
-      window.alert(`Listo: se cargaron ${r.turnos} turnos.`)
-      return true
+      const r = await importarRespaldo(d);
+      await recargar();
+      window.alert(`Listo: se cargaron ${r.turnos} turnos.`);
+      return true;
     } catch (e) {
-      window.alert(`No se pudo cargar: ${e instanceof Error ? e.message : 'error'}`)
-      return false
+      window.alert(
+        `No se pudo cargar: ${e instanceof Error ? e.message : "error"}`,
+      );
+      return false;
     }
-  }
+  };
 
   const cargarRespaldo = async (f: File) => {
     try {
-      const d = JSON.parse(await f.text()) as Datos
-      if (d.version !== 1 || !Array.isArray(d.turnos)) throw new Error('formato')
-      await importar(d)
+      const d = JSON.parse(await f.text()) as Datos;
+      if (d.version !== 1 || !Array.isArray(d.turnos))
+        throw new Error("formato");
+      await importar(d);
     } catch {
-      window.alert('El archivo no es un respaldo válido.')
+      window.alert("El archivo no es un respaldo válido.");
     }
-  }
+  };
 
   return (
     <>
@@ -137,16 +180,17 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
         <div className="card aviso">
           <h2>Datos de la versión anterior</h2>
           <p>
-            Este navegador tiene {v1.turnos.length} turno(s) y {v1.operadoras.length} operadora(s) de la versión 1, que
-            guardaba solo en esta PC. ¿Subirlos a la nube?
+            Este navegador tiene {v1.turnos.length} turno(s) y{" "}
+            {v1.operadoras.length} operadora(s) de la versión 1, que guardaba
+            solo en esta PC. ¿Subirlos a la nube?
           </p>
           <div className="acciones">
             <button
               className="primary"
               onClick={async () => {
                 if (await importar(v1)) {
-                  olvidarV1()
-                  setV1(null)
+                  olvidarV1();
+                  setV1(null);
                 }
               }}
             >
@@ -154,9 +198,13 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
             </button>
             <button
               onClick={() => {
-                if (window.confirm('¿Borrar los datos viejos de este navegador sin subirlos?')) {
-                  olvidarV1()
-                  setV1(null)
+                if (
+                  window.confirm(
+                    "¿Borrar los datos viejos de este navegador sin subirlos?",
+                  )
+                ) {
+                  olvidarV1();
+                  setV1(null);
                 }
               }}
             >
@@ -166,119 +214,174 @@ export function Configuracion({ datos, actualizar, recargar }: Props) {
         </div>
       )}
 
-      <div className="card">
-        <h2>Operadoras</h2>
-        <p className="hint">PIN inicial de cada operadora nueva: 1234. Escriba un PIN nuevo y pulse Cambiar.</p>
-        <table className="grid">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Cambiar PIN</th>
-              <th>Activa</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {datos.operadoras.map((o) => (
-              <tr key={o.id}>
-                <td>
-                  <input value={o.nombre} onChange={(e) => setOp(o.id, { nombre: e.target.value })} />
-                </td>
-                <td>
-                  <CambiarPin id={o.id} />
-                </td>
-                <td>
-                  <input type="checkbox" checked={o.activa} onChange={(e) => setOp(o.id, { activa: e.target.checked })} />
-                </td>
-                <td>
-                  <button onClick={() => eliminarOp(o)}>Eliminar</button>
-                </td>
+      {parte === "operadoras" && (
+        <div className="card">
+          <h2>Operadoras</h2>
+          <p className="hint">
+            PIN inicial de cada operadora nueva: 1234. Escriba un PIN nuevo y
+            pulse Cambiar.
+          </p>
+          <table className="grid">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Cambiar PIN</th>
+                <th>Activa</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="acciones">
-          <input placeholder="Nombre de la operadora" value={nuevaOp} onChange={(e) => setNuevaOp(e.target.value)} />
-          <button onClick={agregarOp}>Agregar operadora</button>
+            </thead>
+            <tbody>
+              {datos.operadoras.map((o) => (
+                <tr key={o.id}>
+                  <td>
+                    <input
+                      value={o.nombre}
+                      onChange={(e) => setOp(o.id, { nombre: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <CambiarPin id={o.id} />
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={o.activa}
+                      onChange={(e) =>
+                        setOp(o.id, { activa: e.target.checked })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button onClick={() => eliminarOp(o)}>Eliminar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="acciones">
+            <input
+              placeholder="Nombre de la operadora"
+              value={nuevaOp}
+              onChange={(e) => setNuevaOp(e.target.value)}
+            />
+            <button onClick={agregarOp}>Agregar operadora</button>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="card">
-        <h2>Compañías</h2>
-        <table className="grid">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Tipo</th>
-              <th>Débitos</th>
-              <th>Cancelados</th>
-              <th>Activa</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {datos.companias.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <input value={c.nombre} onChange={(e) => setCo(c.id, { nombre: e.target.value })} />
-                </td>
-                <td>
-                  <select value={c.tipo} onChange={(e) => setCo(c.id, { tipo: e.target.value as Compania['tipo'] })}>
-                    <option value="envio">Envío</option>
-                    <option value="servicio">Otro servicio</option>
-                  </select>
-                </td>
-                <td>
-                  <input type="checkbox" checked={c.tieneDebitos} onChange={(e) => setCo(c.id, { tieneDebitos: e.target.checked })} />
-                </td>
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={c.tieneCancelados}
-                    onChange={(e) => setCo(c.id, { tieneCancelados: e.target.checked })}
-                  />
-                </td>
-                <td>
-                  <input type="checkbox" checked={c.activa} onChange={(e) => setCo(c.id, { activa: e.target.checked })} />
-                </td>
-                <td>
-                  <button onClick={() => eliminarCo(c)}>Eliminar</button>
-                </td>
+      {parte === "companias" && (
+        <div className="card">
+          <h2>Compañías</h2>
+          <table className="grid">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Tipo</th>
+                <th>Débitos</th>
+                <th>Cancelados</th>
+                <th>Activa</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="acciones">
-          <input placeholder="Nombre de la compañía" value={nuevaCo} onChange={(e) => setNuevaCo(e.target.value)} />
-          <button onClick={agregarCo}>Agregar compañía</button>
+            </thead>
+            <tbody>
+              {datos.companias.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <input
+                      value={c.nombre}
+                      onChange={(e) => setCo(c.id, { nombre: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      value={c.tipo}
+                      onChange={(e) =>
+                        setCo(c.id, {
+                          tipo: e.target.value as Compania["tipo"],
+                        })
+                      }
+                    >
+                      <option value="envio">Envío</option>
+                      <option value="servicio">Otro servicio</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={c.tieneDebitos}
+                      onChange={(e) =>
+                        setCo(c.id, { tieneDebitos: e.target.checked })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={c.tieneCancelados}
+                      onChange={(e) =>
+                        setCo(c.id, { tieneCancelados: e.target.checked })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={c.activa}
+                      onChange={(e) =>
+                        setCo(c.id, { activa: e.target.checked })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button onClick={() => eliminarCo(c)}>Eliminar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="acciones">
+            <input
+              placeholder="Nombre de la compañía"
+              value={nuevaCo}
+              onChange={(e) => setNuevaCo(e.target.value)}
+            />
+            <button onClick={agregarCo}>Agregar compañía</button>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="card">
-        <h2>Encargada y respaldo</h2>
-        <label>
-          PIN de encargada
-          <CambiarPin id="admin" />
-        </label>
-        <p className="hint">
-          Los datos se guardan en la nube. El respaldo es opcional, por si quiere una copia en su PC.
-        </p>
-        <div className="acciones">
-          <button onClick={() => descargarRespaldo(datos)}>Descargar respaldo</button>
-          <button onClick={() => archivo.current?.click()}>Cargar respaldo</button>
-          <input
-            ref={archivo}
-            type="file"
-            accept="application/json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) cargarRespaldo(f)
-              e.target.value = ''
-            }}
-          />
+      {parte === "cuenta" && (
+        <div className="card">
+          <h2>Encargada y respaldo</h2>
+          <label>
+            PIN de encargada
+            <CambiarPin id="admin" />
+          </label>
+          <p className="hint">
+            Los datos se guardan en la nube. El respaldo es opcional, por si
+            quiere una copia en su PC.
+          </p>
+          <div className="acciones">
+            <button onClick={() => descargarRespaldo(datos)}>
+              Descargar respaldo
+            </button>
+            <button onClick={() => archivo.current?.click()}>
+              Cargar respaldo
+            </button>
+            <input
+              ref={archivo}
+              type="file"
+              accept="application/json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) cargarRespaldo(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </>
-  )
+  );
 }

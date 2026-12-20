@@ -10,8 +10,12 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 2. **Operadora:** entra con su nombre y PIN, abre su turno (fondo inicial de caja), escribe por compañía
    recibos, # envíos, débitos y cancelados, y al final el efectivo contado. Ve en vivo si tiene
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
-3. **Encargada:** en **Resumen del día** ve las pestañas *CUADRE DIARIO* (compañías × operadoras) y *DIA*
-   (IN / OUT / PROFIT, ganancia, depósito, bolsas). Puede imprimir y exportar CSV.
+3. **Encargada:** trabaja en una sola página con menú lateral (en el celular se abre con ☰):
+   - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día.
+   - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)*: imprimir, exportar CSV y
+     **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
+   - *Turnos › Abiertos ahora* e *Historial*.
+   - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
 
 ### Fórmula del cuadre
 
