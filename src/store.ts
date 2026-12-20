@@ -15,6 +15,10 @@ const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
 const CLAVE_TOKEN_OP = 'cuadre-envios-bodegon-7:token-operadora'
 const CLAVE_OP_ID = 'cuadre-envios-bodegon-7:operadora-base'
 const REFRESCO_MS = 15_000
+/** Token que identifica este equipo (PC o celular) como autorizado por la encargada. */
+const CLAVE_EQUIPO = 'cuadre-envios-bodegon-7:equipo'
+/** Evento que avisa que el servidor ya no reconoce este equipo. */
+export const EVENTO_EQUIPO_NO = 'cuadre:equipo-no-autorizado'
 
 export class ErrorApi extends Error {
   status: number
@@ -26,15 +30,18 @@ export class ErrorApi extends Error {
 
 export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
   const token = localStorage.getItem(CLAVE_TOKEN)
+  const equipo = localStorage.getItem(CLAVE_EQUIPO)
   const res = await fetch(`/api/${ruta}`, {
     method: metodo,
     headers: {
       ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(equipo ? { 'x-equipo': equipo } : {}),
     },
     body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
   })
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; equipo?: boolean }
+  if (res.status === 403 && data.equipo === false) window.dispatchEvent(new Event(EVENTO_EQUIPO_NO))
   if (!res.ok) throw new ErrorApi(res.status, data.error ?? `Error ${res.status}`)
   return data
 }
@@ -46,6 +53,24 @@ export async function entrar(quien: string, pin: string): Promise<void> {
   const r = await api<{ token: string }>('login', 'POST', { quien, pin })
   localStorage.setItem(CLAVE_TOKEN, r.token)
 }
+
+export const estadoEquipo = () => api<{ autorizado: boolean; nombre: string | null }>('equipo')
+
+export async function autorizarEquipo(nombre: string, clave: { pin: string } | { codigo: string }) {
+  const r = await api<{ token: string }>('equipo/autorizar', 'POST', { nombre, ...clave })
+  localStorage.setItem(CLAVE_EQUIPO, r.token)
+}
+
+export interface EquipoInfo {
+  id: string
+  nombre: string
+  creado: number
+  ultimo: number
+  esEste: boolean
+}
+export const listarEquipos = () => api<{ equipos: EquipoInfo[] }>('equipos')
+export const quitarEquipo = (id: string) => api(`equipos/${id}`, 'DELETE')
+export const generarCodigoEquipo = () => api<{ codigo: string; expira: number }>('equipos/codigo', 'POST')
 
 export const cambiarPin = (id: string, pin: string) => api('pin', 'PUT', { id, pin })
 

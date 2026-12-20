@@ -5,6 +5,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 ## Cómo se usa
 
+0. **Equipos autorizados:** la app solo abre en los equipos (PC o celular) que autorizó la encargada. Un equipo nuevo pide un nombre y el PIN de encargada, o un código de 6 números que la encargada genera en *Configuración › Equipos autorizados* (vale 15 minutos y una vez). Queda autorizado siempre, mientras no se borren los datos del navegador. Desde esa pantalla también se quitan equipos.
 1. **Primera vez:** entrar como *Encargada / Administración* con PIN `0000`.
    En **Configuración** agregar las operadoras (PIN inicial `1234`) y cambiar el PIN de encargada.
 2. **Operadora:** entra con su nombre y PIN a la misma página con menú (*Mi turno › Turno de hoy*, *Mis turnos*, *Cambiar mi PIN*). En la misma página ve el menú de encargada con 🔒: al tocarlo pide el PIN de encargada y así puede hacer el cierre del día sin salir de su sesión (botón *Bloquear encargada* para cerrarlo), abre su turno (fondo inicial de caja), toca cada compañía y entra

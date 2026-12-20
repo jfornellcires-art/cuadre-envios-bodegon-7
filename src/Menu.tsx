@@ -11,6 +11,7 @@ export type Seccion =
   | 'config/operadoras'
   | 'config/companias'
   | 'config/cuenta'
+  | 'config/equipos'
 
 export type Rol = 'admin' | 'operadora'
 
@@ -56,6 +57,7 @@ export const MENU: Grupo[] = [
       { id: 'config/operadoras', texto: 'Operadoras' },
       { id: 'config/companias', texto: 'Compañías' },
       { id: 'config/cuenta', texto: 'PIN y respaldo' },
+      { id: 'config/equipos', texto: 'Equipos autorizados' },
     ],
   },
 ]

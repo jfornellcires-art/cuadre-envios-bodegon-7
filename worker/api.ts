@@ -43,6 +43,10 @@ async function esquema(db: D1Database) {
     db.prepare('CREATE TABLE IF NOT EXISTS resumenes (fecha TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS sesiones (token TEXT PRIMARY KEY, valor TEXT NOT NULL, expira INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS intentos (quien TEXT PRIMARY KEY, fallos INTEGER NOT NULL, desde INTEGER NOT NULL)'),
+    db.prepare(
+      'CREATE TABLE IF NOT EXISTS equipos (token_hash TEXT PRIMARY KEY, id TEXT NOT NULL, nombre TEXT NOT NULL, creado INTEGER NOT NULL, ultimo INTEGER NOT NULL)',
+    ),
+    db.prepare('CREATE TABLE IF NOT EXISTS codigos_equipo (codigo_hash TEXT PRIMARY KEY, expira INTEGER NOT NULL)'),
   ])
   esquemaListo = true
 }
@@ -80,6 +84,42 @@ async function sesionDe(req: Request, db: D1Database): Promise<Sesion | null> {
     .bind(token, Date.now())
     .first<{ valor: string }>()
   return fila ? (JSON.parse(fila.valor) as Sesion) : null
+}
+
+const sha = async (texto: string) => {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const CODIGO_MS = 15 * 60 * 1000
+
+/** Equipo autorizado que hace la petición (cabecera X-Equipo), o null. */
+async function equipoDe(req: Request, db: D1Database): Promise<{ id: string; nombre: string; ultimo: number } | null> {
+  const token = req.headers.get('x-equipo')
+  if (!token) return null
+  const h = await sha(token)
+  const fila = await db
+    .prepare('SELECT id, nombre, ultimo FROM equipos WHERE token_hash = ?1')
+    .bind(h)
+    .first<{ id: string; nombre: string; ultimo: number }>()
+  if (fila && Date.now() - fila.ultimo > 3600_000)
+    await db.prepare('UPDATE equipos SET ultimo = ?1 WHERE token_hash = ?2').bind(Date.now(), h).run()
+  return fila
+}
+
+/** Cuenta un intento fallido para `quien`; devuelve un error 429 si está bloqueado. */
+async function bloqueado(db: D1Database, quien: string) {
+  const intento = await db.prepare('SELECT fallos, desde FROM intentos WHERE quien = ?1').bind(quien).first<{ fallos: number; desde: number }>()
+  return !!intento && intento.fallos >= MAX_FALLOS && Date.now() - intento.desde < BLOQUEO_MS
+}
+async function contarFallo(db: D1Database, quien: string) {
+  const ahora = Date.now()
+  const intento = await db.prepare('SELECT fallos, desde FROM intentos WHERE quien = ?1').bind(quien).first<{ fallos: number; desde: number }>()
+  const reinicia = !intento || ahora - intento.desde >= BLOQUEO_MS
+  await db
+    .prepare('INSERT INTO intentos (quien, fallos, desde) VALUES (?1, 1, ?2) ON CONFLICT(quien) DO UPDATE SET fallos = ?3, desde = ?4')
+    .bind(quien, ahora, reinicia ? 1 : intento!.fallos + 1, reinicia ? ahora : intento!.desde)
+    .run()
 }
 
 const sinPins = (ops: Operadora[]) => ops.map((o) => ({ ...o, pin: '' }))
@@ -128,7 +168,48 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   const metodo = request.method
   const cuerpo = async <T>() => (await request.json()) as T
 
-  // --- Rutas públicas ---
+  // --- Autorización del equipo (PC o celular) ---
+  const equipo = await equipoDe(request, db)
+
+  if (metodo === 'GET' && ruta === 'equipo') return json({ autorizado: !!equipo, nombre: equipo?.nombre ?? null })
+
+  if (metodo === 'POST' && ruta === 'equipo/autorizar') {
+    const { nombre, pin, codigo } = await cuerpo<{ nombre?: string; pin?: string; codigo?: string }>()
+    const nom = typeof nombre === 'string' ? nombre.trim().slice(0, 60) : ''
+    if (!nom) return error(400, 'Escriba un nombre para este equipo (ej. PC caja 1).')
+    let ok = false
+    if (typeof pin === 'string' && pin) {
+      // Mismo contador de intentos que el login de la encargada.
+      if (await bloqueado(db, 'admin')) return error(429, 'Demasiados intentos. Espere 5 minutos.')
+      const cfg = await leerConfig(db)
+      ok = (await hash(cfg.sal, pin)) === cfg.pinAdmin
+      if (!ok) await contarFallo(db, 'admin')
+      else await db.prepare('DELETE FROM intentos WHERE quien = ?1').bind('admin').run()
+    } else if (typeof codigo === 'string' && codigo) {
+      if (await bloqueado(db, 'codigo-equipo')) return error(429, 'Demasiados intentos. Espere 5 minutos.')
+      const h = await sha(codigo.trim())
+      const fila = await db
+        .prepare('SELECT expira FROM codigos_equipo WHERE codigo_hash = ?1 AND expira > ?2')
+        .bind(h, Date.now())
+        .first<{ expira: number }>()
+      ok = !!fila
+      if (ok) await db.prepare('DELETE FROM codigos_equipo WHERE codigo_hash = ?1').bind(h).run()
+      else await contarFallo(db, 'codigo-equipo')
+    } else return error(400, 'Escriba el PIN de encargada o el código.')
+    if (!ok) return error(401, pin ? 'PIN de encargada incorrecto' : 'Código incorrecto o vencido')
+    const token = aleatorio(32)
+    const ahora = Date.now()
+    await db
+      .prepare('INSERT INTO equipos (token_hash, id, nombre, creado, ultimo) VALUES (?1, ?2, ?3, ?4, ?4)')
+      .bind(await sha(token), aleatorio(8), nom, ahora)
+      .run()
+    return json({ token, nombre: nom })
+  }
+
+  // Todo lo demás solo desde un equipo autorizado.
+  if (!equipo) return json({ error: 'Este equipo no está autorizado.', equipo: false }, 403)
+
+  // --- Rutas públicas (para equipos autorizados) ---
   if (metodo === 'GET' && ruta === 'publico') {
     const cfg = await leerConfig(db)
     return json({
@@ -234,6 +315,28 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   }
 
   if (!esAdmin) return error(403, 'Solo la encargada puede hacer esto')
+
+  if (metodo === 'GET' && ruta === 'equipos') {
+    const { results } = await db
+      .prepare('SELECT id, nombre, creado, ultimo FROM equipos ORDER BY creado')
+      .all<{ id: string; nombre: string; creado: number; ultimo: number }>()
+    return json({ equipos: results.map((e) => ({ ...e, esEste: e.id === equipo.id })) })
+  }
+
+  if (metodo === 'DELETE' && partes[0] === 'equipos' && partes[1]) {
+    await db.prepare('DELETE FROM equipos WHERE id = ?1').bind(partes[1]).run()
+    return json({ ok: true })
+  }
+
+  if (metodo === 'POST' && ruta === 'equipos/codigo') {
+    const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
+    const expira = Date.now() + CODIGO_MS
+    await db.batch([
+      db.prepare('DELETE FROM codigos_equipo WHERE expira < ?1').bind(Date.now()),
+      db.prepare('INSERT OR REPLACE INTO codigos_equipo (codigo_hash, expira) VALUES (?1, ?2)').bind(await sha(codigo), expira),
+    ])
+    return json({ codigo, expira })
+  }
 
   if (metodo === 'PUT' && partes[0] === 'resumenes' && fechaValida(partes[1])) {
     const r = await cuerpo<ResumenDia>()

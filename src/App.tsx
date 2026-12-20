@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Menu, esDeEncargada, seccionPermitida, tituloDe, type Seccion, type VistaMenu } from './Menu'
-import { useNube } from './store'
+import { EVENTO_EQUIPO_NO, estadoEquipo, useNube } from './store'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
 import { Inicio } from './screens/Inicio'
@@ -9,6 +9,8 @@ import { CuadrarTurno, MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
 import { CambiarPin } from './screens/Configuracion'
 import { PinEncargada } from './screens/PinEncargada'
+import { AutorizarEquipo } from './screens/AutorizarEquipo'
+import { Equipos } from './screens/Equipos'
 
 const leerSeccion = (): Seccion => (window.location.hash.slice(1) as Seccion) || 'inicio'
 
@@ -17,6 +19,17 @@ export default function App() {
     useNube()
   const [seccion, setSeccion] = useState<Seccion>(leerSeccion)
   const [menuAbierto, setMenuAbierto] = useState(false)
+  // ¿Este equipo está autorizado? null = verificando.
+  const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    estadoEquipo()
+      .then((r) => setEquipoOk(r.autorizado))
+      .catch(() => setEquipoOk(true)) // sin conexión: se muestra el aviso normal
+    const no = () => setEquipoOk(false)
+    window.addEventListener(EVENTO_EQUIPO_NO, no)
+    return () => window.removeEventListener(EVENTO_EQUIPO_NO, no)
+  }, [])
 
   // La sección queda en la dirección (#...), así funcionan los botones Atrás/Adelante.
   useEffect(() => {
@@ -66,13 +79,24 @@ export default function App() {
         )}
       </header>
 
-      {aviso && <p className="aviso no-print">{aviso}</p>}
+      {equipoOk === null && <p className="card">Cargando…</p>}
 
-      {cargando && <p className="card">Cargando…</p>}
+      {equipoOk === false && (
+        <AutorizarEquipo
+          onListo={() => {
+            setEquipoOk(true)
+            void recargar()
+          }}
+        />
+      )}
 
-      {!cargando && (!sesion || !datos) && <Login onEntrar={iniciar} />}
+      {equipoOk && aviso && <p className="aviso no-print">{aviso}</p>}
 
-      {!cargando && datos && sesion && (
+      {equipoOk && cargando && <p className="card">Cargando…</p>}
+
+      {equipoOk && !cargando && (!sesion || !datos) && <Login onEntrar={iniciar} />}
+
+      {equipoOk && !cargando && datos && sesion && (
         <div className="cuerpo">
           <Menu vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
           <main>
@@ -104,6 +128,7 @@ export default function App() {
             {esAdmin && actual === 'config/companias' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="companias" />
             )}
+            {esAdmin && actual === 'config/equipos' && <Equipos />}
             {esAdmin && actual === 'config/cuenta' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="cuenta" />
             )}
