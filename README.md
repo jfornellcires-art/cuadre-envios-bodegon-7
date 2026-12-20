@@ -7,7 +7,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 1. **Primera vez:** entrar como *Encargada / Administración* con PIN `0000`.
    En **Configuración** agregar las operadoras (PIN inicial `1234`) y cambiar el PIN de encargada.
-2. **Operadora:** entra con su nombre y PIN, abre su turno (fondo inicial de caja), toca cada compañía y entra
+2. **Operadora:** entra con su nombre y PIN a la misma página con menú (*Mi turno › Turno de hoy*, *Mis turnos*, *Cambiar mi PIN*), abre su turno (fondo inicial de caja), toca cada compañía y entra
    sus operaciones una por una (tipo cash, débito/tarjeta o pago en cash; monto, fee y # de confirmación).
    Recibos, débitos, # envíos y pagos se suman solos; los cancelados se escriben aparte. Al final escribe el efectivo contado. Ve en vivo si tiene
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
@@ -15,7 +15,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día.
    - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)*: imprimir, exportar CSV y
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
-   - *Turnos › Abiertos ahora* e *Historial*.
+   - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
 
 ### Fórmula del cuadre

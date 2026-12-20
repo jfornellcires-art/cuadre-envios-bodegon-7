@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Menu, tituloDe, type Seccion } from './Menu'
+import { Menu, seccionPermitida, tituloDe, type Seccion } from './Menu'
 import { useNube } from './store'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
 import { Inicio } from './screens/Inicio'
 import { Login } from './screens/Login'
-import { MiTurno } from './screens/MiTurno'
+import { CuadrarTurno, MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
+import { CambiarPin } from './screens/Configuracion'
 
 const leerSeccion = (): Seccion => (window.location.hash.slice(1) as Seccion) || 'inicio'
 
@@ -29,6 +30,9 @@ export default function App() {
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
+  const rol = sesion?.tipo === 'admin' ? 'admin' : 'operadora'
+  // La operadora no ve las secciones de la encargada: se le muestra su turno.
+  const actual = seccionPermitida(rol, seccion)
   const nombre =
     sesion?.tipo === 'operadora'
       ? datos?.operadoras.find((o) => o.id === sesion.operadoraId)?.nombre
@@ -37,9 +41,9 @@ export default function App() {
         : null
 
   return (
-    <div className={`app ${esAdmin ? 'con-menu' : ''}`}>
+    <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
       <header className="no-print">
-        {esAdmin && (
+        {sesion && datos && (
           <button className="hamburguesa" aria-label="Abrir menú" onClick={() => setMenuAbierto((v) => !v)}>
             ☰
           </button>
@@ -59,29 +63,38 @@ export default function App() {
 
       {!cargando && (!sesion || !datos) && <Login onEntrar={iniciar} />}
 
-      {!cargando && datos && sesion?.tipo === 'operadora' && (
-        <MiTurno datos={datos} operadoraId={sesion.operadoraId} actualizar={actualizar} />
-      )}
-
-      {!cargando && esAdmin && datos && (
+      {!cargando && datos && sesion && (
         <div className="cuerpo">
-          <Menu actual={seccion} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
+          <Menu rol={rol} actual={actual} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
           <main>
-            <h2 className="titulo-seccion no-print">{tituloDe(seccion)}</h2>
-            {seccion === 'inicio' && <Inicio datos={datos} ir={ir} />}
-            {seccion === 'resumen/cuadre' && <Resumen datos={datos} actualizar={actualizar} vista="cuadre" />}
-            {seccion === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" />}
-            {seccion === 'turnos/abiertos' && (
+            <h2 className="titulo-seccion no-print">{tituloDe(actual)}</h2>
+            {sesion.tipo === 'operadora' && actual === 'turno/mio' && (
+              <MiTurno datos={datos} operadoraId={sesion.operadoraId} actualizar={actualizar} />
+            )}
+            {sesion.tipo === 'operadora' && actual === 'turno/mios' && (
+              <Historial key="mios" datos={datos} actualizar={actualizar} esAdmin={false} />
+            )}
+            {sesion.tipo === 'operadora' && actual === 'turno/pin' && (
+              <div className="card">
+                <p>Escriba su PIN nuevo (4 a 8 números).</p>
+                <CambiarPin id={sesion.operadoraId} />
+              </div>
+            )}
+            {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
+            {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} />}
+            {esAdmin && actual === 'resumen/cuadre' && <Resumen datos={datos} actualizar={actualizar} vista="cuadre" />}
+            {esAdmin && actual === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" />}
+            {esAdmin && actual === 'turnos/abiertos' && (
               <Historial key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />
             )}
-            {seccion === 'turnos/historial' && <Historial key="historial" datos={datos} actualizar={actualizar} />}
-            {seccion === 'config/operadoras' && (
+            {esAdmin && actual === 'turnos/historial' && <Historial key="historial" datos={datos} actualizar={actualizar} />}
+            {esAdmin && actual === 'config/operadoras' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="operadoras" />
             )}
-            {seccion === 'config/companias' && (
+            {esAdmin && actual === 'config/companias' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="companias" />
             )}
-            {seccion === 'config/cuenta' && (
+            {esAdmin && actual === 'config/cuenta' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="cuenta" />
             )}
           </main>

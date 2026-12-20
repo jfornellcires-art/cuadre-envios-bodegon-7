@@ -8,9 +8,11 @@ interface Props {
   datos: Datos
   actualizar: (fn: (d: Datos) => Datos) => void
   soloAbiertos?: boolean
+  /** false = la operadora viendo sus propios turnos. */
+  esAdmin?: boolean
 }
 
-export function Historial({ datos, actualizar, soloAbiertos }: Props) {
+export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true }: Props) {
   const [operadora, setOperadora] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
@@ -31,25 +33,27 @@ export function Historial({ datos, actualizar, soloAbiertos }: Props) {
         <button className="no-print" onClick={() => setAbiertoId(null)}>
           ← Volver al historial
         </button>
-        <TurnoEditor datos={datos} turno={seleccionado} esAdmin actualizar={actualizar} />
+        <TurnoEditor datos={datos} turno={seleccionado} esAdmin={esAdmin} actualizar={actualizar} />
       </>
     )
 
   return (
     <div className="card">
-      <h2>{soloAbiertos ? 'Turnos abiertos ahora' : 'Historial de turnos'}</h2>
+      <h2>{soloAbiertos ? 'Turnos abiertos ahora' : esAdmin ? 'Historial de turnos' : 'Mis turnos'}</h2>
       <div className="filtros">
-        <label>
-          Operadora
-          <select value={operadora} onChange={(e) => setOperadora(e.target.value)}>
-            <option value="">Todas</option>
-            {datos.operadoras.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+        {esAdmin && (
+          <label>
+            Operadora
+            <select value={operadora} onChange={(e) => setOperadora(e.target.value)}>
+              <option value="">Todas</option>
+              {datos.operadoras.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
         </label>
