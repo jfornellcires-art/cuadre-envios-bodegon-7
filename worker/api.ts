@@ -217,6 +217,22 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
     return json({ ok: true })
   }
 
+  if (metodo === 'PUT' && ruta === 'pin') {
+    const { id, pin } = await cuerpo<{ id: string; pin: string }>()
+    if (!esAdmin && id !== sesion.operadoraId) return error(403, 'Solo puede cambiar su propio PIN')
+    if (typeof pin !== 'string' || !/^\d{4,8}$/.test(pin)) return error(400, 'El PIN debe tener de 4 a 8 números')
+    const cfg = await leerConfig(db)
+    const h = await hash(cfg.sal, pin)
+    if (id === 'admin') cfg.pinAdmin = h
+    else {
+      const op = cfg.operadoras.find((o) => o.id === id)
+      if (!op) return error(404, 'Operadora no encontrada')
+      op.pin = h
+    }
+    await guardarConfig(db, cfg)
+    return json({ ok: true })
+  }
+
   if (!esAdmin) return error(403, 'Solo la encargada puede hacer esto')
 
   if (metodo === 'PUT' && partes[0] === 'resumenes' && fechaValida(partes[1])) {
@@ -236,21 +252,6 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
       ...o,
       pin: cfg.operadoras.find((p) => p.id === o.id)?.pin ?? pinInicial,
     }))
-    await guardarConfig(db, cfg)
-    return json({ ok: true })
-  }
-
-  if (metodo === 'PUT' && ruta === 'pin') {
-    const { id, pin } = await cuerpo<{ id: string; pin: string }>()
-    if (typeof pin !== 'string' || !/^\d{4,8}$/.test(pin)) return error(400, 'El PIN debe tener de 4 a 8 números')
-    const cfg = await leerConfig(db)
-    const h = await hash(cfg.sal, pin)
-    if (id === 'admin') cfg.pinAdmin = h
-    else {
-      const op = cfg.operadoras.find((o) => o.id === id)
-      if (!op) return error(404, 'Operadora no encontrada')
-      op.pin = h
-    }
     await guardarConfig(db, cfg)
     return json({ ok: true })
   }

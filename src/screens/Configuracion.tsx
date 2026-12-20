@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** Campo para poner un PIN nuevo; el PIN actual nunca se muestra. */
-function CambiarPin({ id }: { id: string }) {
+export function CambiarPin({ id }: { id: string }) {
   const [pin, setPin] = useState("");
   const [msg, setMsg] = useState("");
   const guardar = async () => {
