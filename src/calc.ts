@@ -14,11 +14,11 @@ export interface CuadreTurno {
   totalEntregas: number
   /** Cash cobrado según lo entrado = recibos − débitos. */
   cashCobrado: number
-  /** Cash que debe haber = total − débitos − entregas (el total del portal ya viene sin cancelados). */
+  /** Cash que debe haber = total − débitos − entregas − cancelados. */
   cashEsperado: number
   /** Cash contado = efectivo contado (la operadora cuenta sin el fondo; el fondo es solo dato). */
   cash: number
-  /** entregado = cash + débitos + entregas. */
+  /** entregado = cash + débitos + entregas + cancelados. */
   entregado: number
   /** entregado − recibos. Positivo = sobrante, negativo = faltante. */
   diferencia: number
@@ -36,15 +36,14 @@ export function cuadreTurno(t: Turno): CuadreTurno {
     totalEntregas += l.entregas || 0
   }
   const cash = r2(t.efectivoContado || 0)
-  // Los cancelados ya vienen restados en el Total del portal: solo se muestran, no entran al cuadre.
-  const entregado = r2(cash + totalDebitos + totalEntregas)
+  const entregado = r2(cash + totalDebitos + totalEntregas + totalCancelados)
   return {
     totalRecibos: r2(totalRecibos),
     totalDebitos: r2(totalDebitos),
     totalCancelados: r2(totalCancelados),
     totalEntregas: r2(totalEntregas),
     cashCobrado: r2(totalRecibos - totalDebitos),
-    cashEsperado: r2(totalRecibos - totalDebitos - totalEntregas),
+    cashEsperado: r2(totalRecibos - totalDebitos - totalEntregas - totalCancelados),
     cash,
     entregado,
     diferencia: r2(entregado - totalRecibos),

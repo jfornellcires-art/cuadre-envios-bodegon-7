@@ -168,7 +168,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
 
   const recibos = companias.map((c) => filaCompania(c, 'recibos', c.nombre))
   const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
-  const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre} (solo dato)`))
+  const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
   const entregas = conEntregas.map((c) => filaCompania(c, 'entregas', `Entregas ${c.nombre}`))
 
   const exportar = () => {

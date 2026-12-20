@@ -202,7 +202,7 @@ export function hojaCuadre(
     [],
     ...conCancelados.map((co) =>
       fila(
-        nombreCo(`CANCELADOS ${co.nombre} (INFO)`),
+        nombreCo(`CANCELADOS ${co.nombre}`),
         cols.map((c) => sumaLinea(c.turnos, co.id, "cancelados")),
       ),
     ),

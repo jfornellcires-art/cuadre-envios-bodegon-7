@@ -89,7 +89,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th>Total (cash + débito)</th>
             <th>Débito / tarjeta</th>
             <th>Entregas</th>
-            <th>Cancelados (solo dato)</th>
+            <th>Cancelados</th>
           </tr>
         </thead>
         <tbody>
@@ -188,12 +188,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <dl className="resultado">
         <div>
-          <dt>Cash que debe haber (total − débitos − entregas)</dt>
+          <dt>Cash que debe haber (total − débitos − entregas − cancelados)</dt>
           <dd>{usd(c.cashEsperado)}</dd>
-        </div>
-        <div>
-          <dt>Cash contado (sin fondo)</dt>
-          <dd>{usd(c.cash)}</dd>
         </div>
         <div className={`estado ${estado}`}>
           <dt>Diferencia · {ETIQUETA_ESTADO[estado]}</dt>
