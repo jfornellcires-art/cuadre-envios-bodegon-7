@@ -112,7 +112,6 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
           <th>IN</th>
           <th>OUT</th>
           <th>PROFIT</th>
-          <th># envíos</th>
         </tr>
       </thead>
       <tbody>
@@ -124,7 +123,6 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
               <MoneyInput label={`OUT ${f.compania.nombre}`} value={f.out} onChange={(v) => setOut(f.compania.id, v)} />
             </td>
             <td className="num">{usd(f.profit)}</td>
-            <td className="num">{f.envios || ''}</td>
           </tr>
         ))}
       </tbody>
@@ -134,7 +132,6 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
           <th className="num">{usd(t.in)}</th>
           <th className="num">{usd(t.out)}</th>
           <th className="num">{usd(t.profit)}</th>
-          <th />
         </tr>
       </tfoot>
     </table>
@@ -155,7 +152,6 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const companias = companiasVisibles(datos.companias, turnos)
   const conDebitos = companias.filter((c) => c.tieneDebitos)
   const conCancelados = companias.filter((c) => c.tieneCancelados)
-  const conPagos = companias.filter((c) => turnos.some((t) => (t.lineas[c.id]?.pagos ?? 0) !== 0))
 
   const cuadres = cols.map((col) => {
     const cs = col.turnos.map(cuadreTurno)
@@ -172,7 +168,6 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const recibos = companias.map((c) => filaCompania(c, 'recibos', c.nombre))
   const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
   const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
-  const pagos = conPagos.map((c) => filaCompania(c, 'pagos', `Pagos en cash ${c.nombre}`))
 
   const exportar = () => {
     const head = ['Concepto', ...cols.map((c) => c.nombre), 'Total']
@@ -184,7 +179,6 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
       ['CASH', ...cuadres.map((c) => c.cash), total('cash')],
       ...debitos.map(fila),
       ...cancelados.map(fila),
-      ...pagos.map(fila),
       ['ENTREGADO', ...cuadres.map((c) => c.entregado), total('entregado')],
       ['DIFERENCIA (+ sobrante / − faltante)', ...cuadres.map((c) => c.diferencia), total('diferencia')],
     ])
@@ -229,9 +223,6 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
             <Fila key={f.etiqueta} f={f} clase="deb" />
           ))}
           {cancelados.map((f) => (
-            <Fila key={f.etiqueta} f={f} />
-          ))}
-          {pagos.map((f) => (
             <Fila key={f.etiqueta} f={f} />
           ))}
           <tr className="sub">
@@ -287,15 +278,15 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
     setBolsas(resumen.bolsas.map((b) => (b.id === id ? { ...b, ...cambio } : b)))
 
   const exportar = () => {
-    const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit, f.envios]
+    const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit]
     descargarCSV(`dia-${fecha}.csv`, [
-      ['Compañía', 'IN', 'OUT', 'PROFIT', '# envíos'],
+      ['Compañía', 'IN', 'OUT', 'PROFIT'],
       ...envios.map(fila),
-      ['TOTAL ENVÍOS', tE.in, tE.out, tE.profit, ''],
+      ['TOTAL ENVÍOS', tE.in, tE.out, tE.profit],
       ...otros.map(fila),
-      ['TOTAL OTROS', tO.in, tO.out, tO.profit, ''],
-      ['GANANCIA BODEGÓN', '', '', ganancia, ''],
-      ['DEPÓSITO', '', '', resumen.deposito, ''],
+      ['TOTAL OTROS', tO.in, tO.out, tO.profit],
+      ['GANANCIA BODEGÓN', '', '', ganancia],
+      ['DEPÓSITO', '', '', resumen.deposito],
       [],
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas'],
       ...resumen.bolsas.map((b) => [

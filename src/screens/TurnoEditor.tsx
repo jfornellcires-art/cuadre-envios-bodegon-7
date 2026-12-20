@@ -1,9 +1,8 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import {
   ETIQUETA_ESTADO,
   LINEA_VACIA,
   companiasVisibles,
-  conOperaciones,
   cuadreTurno,
   estadoCuadre,
   revisarCierre,
@@ -11,8 +10,7 @@ import {
 } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, usd } from '../money'
-import type { Datos, LineaTurno, Operacion, Turno } from '../types'
-import { Operaciones } from './Operaciones'
+import type { Datos, LineaTurno, Turno } from '../types'
 
 interface Props {
   datos: Datos
@@ -27,8 +25,6 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
   const companias = companiasVisibles(datos.companias, [turno])
   const c = cuadreTurno(turno)
   const estado = estadoCuadre(c.diferencia)
-  const operaciones = turno.operaciones ?? []
-  const [abierta, setAbierta] = useState<string | null>(null)
   const [revision, setRevision] = useState<Revision | null>(null)
 
   const cambiarTurno = (cambio: Partial<Turno>) =>
@@ -51,12 +47,6 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             }
           : t,
       ),
-    }))
-
-  const cambiarOperaciones = (companiaId: string, ops: Operacion[]) =>
-    actualizar((d) => ({
-      ...d,
-      turnos: d.turnos.map((t) => (t.id === turno.id ? conOperaciones(t, companiaId, ops) : t)),
     }))
 
   const cerrarYa = () => {
@@ -89,81 +79,72 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       </div>
 
       <p className="hint no-print">
-        Toque una compañía para entrar sus operaciones una por una. Los totales se calculan solos.
+        Por cada compañía escriba el total cobrado (cash + débito, con fee) y cuánto de ese total fue con
+        débito / tarjeta. El cash se calcula solo.
       </p>
       <table className="grid turno">
         <thead>
           <tr>
             <th>Compañía</th>
-            <th>Cash</th>
+            <th>Total (cash + débito)</th>
             <th>Débito / tarjeta</th>
-            <th>Recibos</th>
-            <th># envíos</th>
-            <th>Pagos en cash</th>
+            <th>Cash</th>
             <th>Cancelados</th>
           </tr>
         </thead>
         <tbody>
           {companias.map((co) => {
             const l = turno.lineas[co.id] ?? LINEA_VACIA
-            const n = operaciones.filter((o) => o.companiaId === co.id).length
-            const esta = abierta === co.id
+            const mal = (l.debitos || 0) > (l.recibos || 0) + 0.005
             return (
-              <Fragment key={co.id}>
-                <tr className={esta ? 'abierta' : undefined}>
-                  <td>
-                    <button
-                      type="button"
-                      className="link"
-                      aria-expanded={esta}
-                      onClick={() => setAbierta(esta ? null : co.id)}
-                    >
-                      {esta ? '▾' : '▸'} {co.nombre}
-                      {n > 0 && <span className="muted"> ({n})</span>}
-                    </button>
-                  </td>
-                  <td className="num">{usd(l.recibos - l.debitos)}</td>
-                  <td className="num">{usd(l.debitos)}</td>
-                  <td className="num">{usd(l.recibos)}</td>
-                  <td className="num">{l.envios || ''}</td>
-                  <td className="num">{usd(l.pagos ?? 0)}</td>
-                  <td>
-                    {co.tieneCancelados ? (
-                      <MoneyInput
-                        label={`Cancelados ${co.nombre}`}
-                        value={l.cancelados}
-                        disabled={!editable}
-                        onChange={(v) => cambiarLinea(co.id, 'cancelados', v)}
-                      />
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                </tr>
-                {esta && (
-                  <tr className="detalle">
-                    <td colSpan={7}>
-                      <Operaciones
-                        compania={co}
-                        operaciones={operaciones}
-                        editable={editable}
-                        onCambiar={(ops) => cambiarOperaciones(co.id, ops)}
-                      />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
+              <tr key={co.id} className={mal ? 'mal' : undefined}>
+                <td>{co.nombre}</td>
+                <td>
+                  <MoneyInput
+                    label={`Total ${co.nombre}`}
+                    value={l.recibos}
+                    disabled={!editable}
+                    onChange={(v) => cambiarLinea(co.id, 'recibos', v)}
+                  />
+                </td>
+                <td>
+                  {co.tieneDebitos ? (
+                    <MoneyInput
+                      label={`Débito ${co.nombre}`}
+                      value={l.debitos}
+                      disabled={!editable}
+                      onChange={(v) => cambiarLinea(co.id, 'debitos', v)}
+                    />
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+                <td className="num">
+                  {usd((l.recibos || 0) - (l.debitos || 0))}
+                  {mal && <div className="error-linea">Débito mayor que el total</div>}
+                </td>
+                <td>
+                  {co.tieneCancelados ? (
+                    <MoneyInput
+                      label={`Cancelados ${co.nombre}`}
+                      value={l.cancelados}
+                      disabled={!editable}
+                      onChange={(v) => cambiarLinea(co.id, 'cancelados', v)}
+                    />
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
+              </tr>
             )
           })}
         </tbody>
         <tfoot>
           <tr>
             <th>Totales</th>
-            <th className="num">{usd(c.totalRecibos - c.totalDebitos)}</th>
-            <th className="num">{usd(c.totalDebitos)}</th>
             <th className="num">{usd(c.totalRecibos)}</th>
-            <th className="num">{c.totalEnvios}</th>
-            <th className="num">{usd(c.totalPagos)}</th>
+            <th className="num">{usd(c.totalDebitos)}</th>
+            <th className="num">{usd(c.cashCobrado)}</th>
             <th className="num">{usd(c.totalCancelados)}</th>
           </tr>
         </tfoot>
@@ -202,7 +183,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <dd>{usd(c.cash)}</dd>
         </div>
         <div>
-          <dt>Entregado (cash + débitos + cancelados + pagos)</dt>
+          <dt>Entregado (cash + débitos + cancelados)</dt>
           <dd>{usd(c.entregado)}</dd>
         </div>
         <div>

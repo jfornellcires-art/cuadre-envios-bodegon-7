@@ -1,7 +1,7 @@
 # Diseño: app de cuadre de envíos (Bodegón #7)
 
 ## Objetivo y alcance v1
-Cada operadora abre su turno, entra a mano sus operaciones por compañía y al cerrar ve si le sobra o le falta
+Cada operadora abre su turno, entra a mano el total y el débito de cada compañía y al cerrar ve si le sobra o le falta
 dinero. La encargada ve el resumen del día con el formato de las pestañas CUADRE DIARIO y DIA de la hoja actual.
 
 - Turno = desde que la operadora lo abre hasta que lo cierra (no hay horario fijo).
@@ -23,14 +23,13 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
 | Compañía | nombre, tipo (envío/servicio), tiene débitos, tiene cancelados, activa |
 | Operadora | nombre, PIN, activa |
 | Turno | operadora, fecha, apertura, cierre, fondo inicial, efectivo contado, estado, notas |
-| Operación | compañía, tipo (cash / débito-tarjeta / pago en cash), monto, fee, # confirmación, hora |
-| Línea del turno | compañía, recibos, # envíos, débitos, pagos (calculados de las operaciones), cancelados (a mano) |
+| Línea del turno | compañía, total (recibos = cash + débito, con fee), débito, cancelados — todo a mano |
 | Resumen del día | OUT por compañía, depósito, bolsas (compañía, cash, # bolsa, contó, verificado, notas) |
 
 ## Cálculo del cuadre
 - Cash = efectivo contado − fondo inicial
-- Recibos = operaciones cash + débito (monto + fee); débitos = las de tarjeta; pagos = pagos en cash (solo monto)
-- Entregado = cash + débitos + cancelados + pagos
+- Recibos = total entrado por compañía; cash cobrado = total − débito
+- Entregado = cash + débitos + cancelados
 - Diferencia = entregado − total recibos → Sobrante (+), Faltante (−), Cuadrado (0)
 - DIA: IN = recibos del día; OUT lo escribe la encargada; PROFIT = IN − OUT.
 

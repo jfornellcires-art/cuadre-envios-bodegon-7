@@ -135,7 +135,6 @@ export function hojaCuadre(
         | "cash"
         | "totalDebitos"
         | "totalCancelados"
-        | "totalPagos"
         | "entregado"
         | "diferencia",
     ) => r2(cs.reduce((a, x) => a + x[k], 0));
@@ -144,7 +143,6 @@ export function hojaCuadre(
       cash: s("cash"),
       debitos: s("totalDebitos"),
       cancelados: s("totalCancelados"),
-      pagos: s("totalPagos"),
       entregado: s("entregado"),
       diferencia: s("diferencia"),
     };
@@ -152,9 +150,6 @@ export function hojaCuadre(
   const totalDif = r2(cuadres.reduce((a, c) => a + c.diferencia, 0));
   const conDebitos = companias.filter((co) => co.tieneDebitos);
   const conCancelados = companias.filter((co) => co.tieneCancelados);
-  const conPagos = companias.filter((co) =>
-    turnos.some((tu) => (tu.lineas[co.id]?.pagos ?? 0) !== 0),
-  );
 
   const data: Row[] = [
     [
@@ -206,15 +201,9 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "cancelados")),
       ),
     ),
-    ...conPagos.map((co) =>
-      fila(
-        nombreCo(`PAGOS ${co.nombre}`),
-        cols.map((c) => sumaLinea(c.turnos, co.id, "pagos")),
-      ),
-    ),
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
-      cuadres.map((c) => r2(c.cancelados + c.pagos)),
+      cuadres.map((c) => c.cancelados),
       AMARILLO_NEGRITA,
     ),
     [],
@@ -285,9 +274,7 @@ export function hojaDia(
     num(f.in),
     num(f.out),
     num(f.profit, { fontWeight: "bold" }),
-    f.envios
-      ? txt(`SEND ${f.envios}`, { textColor: ROJO, align: "center" })
-      : vacio(),
+    vacio(),
   ];
   const total = (
     etq: string,
