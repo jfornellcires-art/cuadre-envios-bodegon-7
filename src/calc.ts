@@ -1,7 +1,7 @@
 import type { Compania, LineaTurno, ResumenDia, Turno } from './types'
 import { r2 } from './money'
 
-export const LINEA_VACIA: LineaTurno = { recibos: 0, debitos: 0, cancelados: 0 }
+export const LINEA_VACIA: LineaTurno = { recibos: 0, debitos: 0, cancelados: 0, entregas: 0 }
 
 export const linea = (t: Turno, companiaId: string): LineaTurno =>
   t.lineas[companiaId] ?? LINEA_VACIA
@@ -10,11 +10,13 @@ export interface CuadreTurno {
   totalRecibos: number
   totalDebitos: number
   totalCancelados: number
+  /** Pagos en cash a clientes. */
+  totalEntregas: number
   /** Cash cobrado según lo entrado = recibos − débitos. */
   cashCobrado: number
   /** Cash entregado = efectivo contado − fondo. */
   cash: number
-  /** entregado = cash + débitos + cancelados. */
+  /** entregado = cash + débitos + cancelados + entregas. */
   entregado: number
   /** entregado − recibos. Positivo = sobrante, negativo = faltante. */
   diferencia: number
@@ -24,17 +26,20 @@ export function cuadreTurno(t: Turno): CuadreTurno {
   let totalRecibos = 0
   let totalDebitos = 0
   let totalCancelados = 0
+  let totalEntregas = 0
   for (const l of Object.values(t.lineas)) {
     totalRecibos += l.recibos || 0
     totalDebitos += l.debitos || 0
     totalCancelados += l.cancelados || 0
+    totalEntregas += l.entregas || 0
   }
   const cash = r2((t.efectivoContado || 0) - (t.fondoInicial || 0))
-  const entregado = r2(cash + totalDebitos + totalCancelados)
+  const entregado = r2(cash + totalDebitos + totalCancelados + totalEntregas)
   return {
     totalRecibos: r2(totalRecibos),
     totalDebitos: r2(totalDebitos),
     totalCancelados: r2(totalCancelados),
+    totalEntregas: r2(totalEntregas),
     cashCobrado: r2(totalRecibos - totalDebitos),
     cash,
     entregado,
@@ -88,7 +93,7 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
       c.activa ||
       turnos.some((t) => {
         const l = t.lineas[c.id]
-        return !!l && !!(l.recibos || l.debitos || l.cancelados)
+        return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
       }) ||
       !!resumen?.out[c.id],
   )
@@ -114,7 +119,7 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
   const nombre = (id: string) => companias.find((c) => c.id === id)?.nombre ?? id
   const c = cuadreTurno(t)
 
-  if (c.totalRecibos === 0 && c.totalDebitos === 0 && c.totalCancelados === 0)
+  if (c.totalRecibos === 0 && c.totalDebitos === 0 && c.totalCancelados === 0 && c.totalEntregas === 0)
     errores.push('No hay ningún total entrado en el turno.')
   if (!(t.efectivoContado > 0) && (t.fondoInicial > 0 || c.cashCobrado > 0))
     errores.push('Falta el efectivo contado al cierre.')
@@ -122,6 +127,8 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
     if ((l.debitos || 0) > (l.recibos || 0) + 0.005)
       errores.push(`En ${nombre(id)} el débito (${(l.debitos || 0).toFixed(2)}) es mayor que el total (${(l.recibos || 0).toFixed(2)}).`)
   }
+  if (c.totalEntregas > r2((t.fondoInicial || 0) + c.cashCobrado) + 0.005)
+    avisos.push('Las entregas son mayores que el fondo más el cash cobrado. ¿Están bien escritas?')
   if (errores.length === 0 && Math.abs(c.diferencia) >= LIMITES.diferencia)
     avisos.push(
       `${ETIQUETA_ESTADO[estadoCuadre(c.diferencia)]} de ${Math.abs(c.diferencia).toFixed(2)}. Revise los totales y el efectivo contado.`,

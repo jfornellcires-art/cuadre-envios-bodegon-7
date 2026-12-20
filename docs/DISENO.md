@@ -23,13 +23,13 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
 | Compañía | nombre, tipo (envío/servicio), tiene débitos, tiene cancelados, activa |
 | Operadora | nombre, PIN, activa |
 | Turno | operadora, fecha, apertura, cierre, fondo inicial, efectivo contado, estado, notas |
-| Línea del turno | compañía, total (recibos = cash + débito, con fee), débito, cancelados — todo a mano |
+| Línea del turno | compañía, total (recibos = cash + débito, con fee), débito, entregas (pagos en cash), cancelados — todo a mano |
 | Resumen del día | OUT por compañía, depósito, bolsas (compañía, cash, # bolsa, contó, verificado, notas) |
 
 ## Cálculo del cuadre
 - Cash = efectivo contado − fondo inicial
 - Recibos = total entrado por compañía; cash cobrado = total − débito
-- Entregado = cash + débitos + cancelados
+- Entregado = cash + débitos + cancelados + entregas
 - Diferencia = entregado − total recibos → Sobrante (+), Faltante (−), Cuadrado (0)
 - DIA: IN = recibos del día; OUT lo escribe la encargada; PROFIT = IN − OUT.
 

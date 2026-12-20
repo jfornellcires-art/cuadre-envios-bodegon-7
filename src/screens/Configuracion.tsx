@@ -65,7 +65,7 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
   const companiaEnUso = (id: string) =>
     datos.turnos.some((t) => {
       const l = t.lineas[id];
-      return !!l && (l.recibos || l.debitos || l.cancelados);
+      return !!l && (l.recibos || l.debitos || l.cancelados || l.entregas);
     }) ||
     Object.values(datos.resumenes).some(
       (r) => !!r.out[id] || r.bolsas.some((b) => b.companiaId === id),

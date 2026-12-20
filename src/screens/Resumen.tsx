@@ -152,6 +152,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const companias = companiasVisibles(datos.companias, turnos)
   const conDebitos = companias.filter((c) => c.tieneDebitos)
   const conCancelados = companias.filter((c) => c.tieneCancelados)
+  const conEntregas = companias.filter((c) => turnos.some((t) => (t.lineas[c.id]?.entregas ?? 0) !== 0))
 
   const cuadres = cols.map((col) => {
     const cs = col.turnos.map(cuadreTurno)
@@ -168,6 +169,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const recibos = companias.map((c) => filaCompania(c, 'recibos', c.nombre))
   const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
   const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
+  const entregas = conEntregas.map((c) => filaCompania(c, 'entregas', `Entregas ${c.nombre}`))
 
   const exportar = () => {
     const head = ['Concepto', ...cols.map((c) => c.nombre), 'Total']
@@ -179,6 +181,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
       ['CASH', ...cuadres.map((c) => c.cash), total('cash')],
       ...debitos.map(fila),
       ...cancelados.map(fila),
+      ...entregas.map(fila),
       ['ENTREGADO', ...cuadres.map((c) => c.entregado), total('entregado')],
       ['DIFERENCIA (+ sobrante / − faltante)', ...cuadres.map((c) => c.diferencia), total('diferencia')],
     ])
@@ -223,6 +226,9 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
             <Fila key={f.etiqueta} f={f} clase="deb" />
           ))}
           {cancelados.map((f) => (
+            <Fila key={f.etiqueta} f={f} />
+          ))}
+          {entregas.map((f) => (
             <Fila key={f.etiqueta} f={f} />
           ))}
           <tr className="sub">

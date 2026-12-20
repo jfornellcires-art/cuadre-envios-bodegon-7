@@ -79,8 +79,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       </div>
 
       <p className="hint no-print">
-        Por cada compañía escriba el total cobrado (cash + débito, con fee) y cuánto de ese total fue con
-        débito / tarjeta. El cash se calcula solo.
+        Por cada compañía escriba el total cobrado (cash + débito, con fee), cuánto de ese total fue con
+        débito / tarjeta y las entregas (pagos en cash a clientes).
       </p>
       <table className="grid turno">
         <thead>
@@ -88,7 +88,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th>Compañía</th>
             <th>Total (cash + débito)</th>
             <th>Débito / tarjeta</th>
-            <th>Cash</th>
+            <th>Entregas</th>
             <th>Cancelados</th>
           </tr>
         </thead>
@@ -118,10 +118,19 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                   ) : (
                     <span className="muted">—</span>
                   )}
-                </td>
-                <td className="num">
-                  {usd((l.recibos || 0) - (l.debitos || 0))}
                   {mal && <div className="error-linea">Débito mayor que el total</div>}
+                </td>
+                <td>
+                  {co.tipo === 'envio' ? (
+                    <MoneyInput
+                      label={`Entregas ${co.nombre}`}
+                      value={l.entregas ?? 0}
+                      disabled={!editable}
+                      onChange={(v) => cambiarLinea(co.id, 'entregas', v)}
+                    />
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
                 </td>
                 <td>
                   {co.tieneCancelados ? (
@@ -144,7 +153,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th>Totales</th>
             <th className="num">{usd(c.totalRecibos)}</th>
             <th className="num">{usd(c.totalDebitos)}</th>
-            <th className="num">{usd(c.cashCobrado)}</th>
+            <th className="num">{usd(c.totalEntregas)}</th>
             <th className="num">{usd(c.totalCancelados)}</th>
           </tr>
         </tfoot>
@@ -183,7 +192,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <dd>{usd(c.cash)}</dd>
         </div>
         <div>
-          <dt>Entregado (cash + débitos + cancelados)</dt>
+          <dt>Entregado (cash + débitos + cancelados + entregas)</dt>
           <dd>{usd(c.entregado)}</dd>
         </div>
         <div>
