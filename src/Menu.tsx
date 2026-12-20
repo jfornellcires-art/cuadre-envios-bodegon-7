@@ -60,11 +60,19 @@ export const MENU: Grupo[] = [
   },
 ]
 
-export const menuDe = (rol: Rol) => MENU.filter((g) => g.roles.includes(rol))
+/**
+ * 'operadora' = operadora sola; 'ambos' = operadora con el menú de encargada (bloqueado o no);
+ * 'admin' = encargada que entró directo.
+ */
+export type VistaMenu = Rol | 'ambos'
 
-/** La sección pedida si este rol la puede ver; si no, su página de inicio. */
-export const seccionPermitida = (rol: Rol, s: Seccion): Seccion => {
-  const todas = menuDe(rol).flatMap((g) => g.items.map((i) => i.id))
+export const menuDe = (v: VistaMenu) => MENU.filter((g) => v === 'ambos' || g.roles.includes(v))
+
+export const esDeEncargada = (s: Seccion) => MENU.some((g) => !g.roles.includes('operadora') && g.items.some((i) => i.id === s))
+
+/** La sección pedida si está en este menú; si no, la primera. */
+export const seccionPermitida = (v: VistaMenu, s: Seccion): Seccion => {
+  const todas = menuDe(v).flatMap((g) => g.items.map((i) => i.id))
   return todas.includes(s) ? s : todas[0]
 }
 
@@ -77,7 +85,9 @@ export const tituloDe = (s: Seccion) => {
 }
 
 interface Props {
-  rol: Rol
+  vista: VistaMenu
+  /** false = las secciones de encargada se muestran con candado. */
+  encargadaAbierta: boolean
   actual: Seccion
   abierto: boolean
   onIr: (s: Seccion) => void
@@ -85,12 +95,12 @@ interface Props {
 }
 
 /** Menú lateral con submenús. En el celular se abre con el botón ☰. */
-export function Menu({ rol, actual, abierto, onIr, onCerrar }: Props) {
+export function Menu({ vista, encargadaAbierta, actual, abierto, onIr, onCerrar }: Props) {
   return (
     <>
       {abierto && <div className="velo no-print" onClick={onCerrar} />}
       <nav className={`menu no-print ${abierto ? 'abierto' : ''}`} aria-label="Menú principal">
-        {menuDe(rol).map((g) => (
+        {menuDe(vista).map((g) => (
           <div key={g.titulo} className="grupo">
             <div className="grupo-titulo">{g.titulo}</div>
             {g.items.map((it) => (
@@ -101,6 +111,12 @@ export function Menu({ rol, actual, abierto, onIr, onCerrar }: Props) {
                 onClick={() => onIr(it.id)}
               >
                 {it.texto}
+                {!encargadaAbierta && esDeEncargada(it.id) && (
+                  <span className="candado" aria-hidden="true" title="Pide PIN de encargada">
+                    {' '}
+                    🔒
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Menu, seccionPermitida, tituloDe, type Seccion } from './Menu'
+import { Menu, esDeEncargada, seccionPermitida, tituloDe, type Seccion, type VistaMenu } from './Menu'
 import { useNube } from './store'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
@@ -8,11 +8,13 @@ import { Login } from './screens/Login'
 import { CuadrarTurno, MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
 import { CambiarPin } from './screens/Configuracion'
+import { PinEncargada } from './screens/PinEncargada'
 
 const leerSeccion = (): Seccion => (window.location.hash.slice(1) as Seccion) || 'inicio'
 
 export default function App() {
-  const { datos, sesion, cargando, aviso, actualizar, recargar, iniciar, salir } = useNube()
+  const { datos, sesion, operadoraBase, cargando, aviso, actualizar, recargar, iniciar, salir, desbloquear, bloquear } =
+    useNube()
   const [seccion, setSeccion] = useState<Seccion>(leerSeccion)
   const [menuAbierto, setMenuAbierto] = useState(false)
 
@@ -30,15 +32,17 @@ export default function App() {
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
-  const rol = sesion?.tipo === 'admin' ? 'admin' : 'operadora'
-  // La operadora no ve las secciones de la encargada: se le muestra su turno.
-  const actual = seccionPermitida(rol, seccion)
-  const nombre =
-    sesion?.tipo === 'operadora'
-      ? datos?.operadoras.find((o) => o.id === sesion.operadoraId)?.nombre
-      : sesion?.tipo === 'admin'
-        ? 'Encargada'
-        : null
+  // Operadora de este equipo: la que entró, o la que desbloqueó el menú de encargada.
+  const base = sesion?.tipo === 'operadora' ? sesion.operadoraId : operadoraBase
+  const vista: VistaMenu = base ? 'ambos' : 'admin'
+  const actual = seccionPermitida(vista, seccion)
+  const pidePin = !esAdmin && esDeEncargada(actual)
+  const nombreDe = (id: string | null) => datos?.operadoras.find((o) => o.id === id)?.nombre
+  const nombre = !sesion
+    ? null
+    : base
+      ? `${nombreDe(base) ?? ''}${esAdmin ? ' · Encargada' : ''}`
+      : 'Encargada'
 
   return (
     <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
@@ -52,6 +56,11 @@ export default function App() {
         {sesion && (
           <div className="usuario">
             <span>{nombre}</span>
+            {esAdmin && operadoraBase && (
+              <button onClick={() => void bloquear()} title="Volver a bloquear el menú de encargada">
+                🔒 Bloquear encargada
+              </button>
+            )}
             <button onClick={() => void salir()}>Salir</button>
           </div>
         )}
@@ -65,19 +74,20 @@ export default function App() {
 
       {!cargando && datos && sesion && (
         <div className="cuerpo">
-          <Menu rol={rol} actual={actual} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
+          <Menu vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
           <main>
             <h2 className="titulo-seccion no-print">{tituloDe(actual)}</h2>
-            {sesion.tipo === 'operadora' && actual === 'turno/mio' && (
-              <MiTurno datos={datos} operadoraId={sesion.operadoraId} actualizar={actualizar} />
+            {pidePin && <PinEncargada onDesbloquear={desbloquear} />}
+            {base && actual === 'turno/mio' && (
+              <MiTurno datos={datos} operadoraId={base} actualizar={actualizar} esAdmin={esAdmin} />
             )}
-            {sesion.tipo === 'operadora' && actual === 'turno/mios' && (
-              <Historial key="mios" datos={datos} actualizar={actualizar} esAdmin={false} />
+            {base && actual === 'turno/mios' && (
+              <Historial key="mios" datos={datos} actualizar={actualizar} esAdmin={esAdmin} soloDe={base} />
             )}
-            {sesion.tipo === 'operadora' && actual === 'turno/pin' && (
+            {base && actual === 'turno/pin' && (
               <div className="card">
                 <p>Escriba su PIN nuevo (4 a 8 números).</p>
-                <CambiarPin id={sesion.operadoraId} />
+                <CambiarPin id={base} />
               </div>
             )}
             {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
