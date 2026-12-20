@@ -11,6 +11,9 @@ type SesionApi = { rol: 'admin' } | { rol: 'operadora'; operadoraId: string }
 
 const CLAVE_TOKEN = 'cuadre-envios-bodegon-7:token'
 const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
+/** Sesión de la operadora guardada mientras el menú de encargada está desbloqueado. */
+const CLAVE_TOKEN_OP = 'cuadre-envios-bodegon-7:token-operadora'
+const CLAVE_OP_ID = 'cuadre-envios-bodegon-7:operadora-base'
 const REFRESCO_MS = 15_000
 
 export class ErrorApi extends Error {
@@ -69,8 +72,15 @@ export function useNube() {
   const ref = useRef<Datos | null>(null)
   const enviando = useRef(0)
 
+  const [operadoraBase, setOperadoraBase] = useState<string | null>(() =>
+    localStorage.getItem(CLAVE_TOKEN_OP) ? localStorage.getItem(CLAVE_OP_ID) : null,
+  )
+
   const salirLocal = useCallback(() => {
     localStorage.removeItem(CLAVE_TOKEN)
+    localStorage.removeItem(CLAVE_TOKEN_OP)
+    localStorage.removeItem(CLAVE_OP_ID)
+    setOperadoraBase(null)
     ref.current = null
     setDatos(null)
     setSesion(null)
@@ -85,7 +95,17 @@ export function useNube() {
       setSesion(aSesion(r.sesion))
       setAviso('')
     } catch (e) {
-      if (e instanceof ErrorApi && e.status === 401) salirLocal()
+      if (e instanceof ErrorApi && e.status === 401) {
+        // Si venció la sesión de encargada, se vuelve a la de la operadora.
+        const tokenOp = localStorage.getItem(CLAVE_TOKEN_OP)
+        if (tokenOp && localStorage.getItem(CLAVE_TOKEN) !== tokenOp) {
+          localStorage.setItem(CLAVE_TOKEN, tokenOp)
+          localStorage.removeItem(CLAVE_TOKEN_OP)
+          localStorage.removeItem(CLAVE_OP_ID)
+          setOperadoraBase(null)
+          return
+        } else salirLocal()
+      }
       else setAviso('Sin conexión con el servidor. Se reintentará.')
     } finally {
       setCargando(false)
@@ -156,13 +176,49 @@ export function useNube() {
   const salir = useCallback(async () => {
     try {
       await api('logout', 'POST')
+      const tokenOp = localStorage.getItem(CLAVE_TOKEN_OP)
+      if (tokenOp) {
+        localStorage.setItem(CLAVE_TOKEN, tokenOp)
+        await api('logout', 'POST')
+      }
     } catch {
       // aunque falle, se sale en este equipo
     }
     salirLocal()
   }, [salirLocal])
 
-  return { datos, sesion, cargando, aviso, actualizar, recargar, iniciar, salir }
+  /** Desde la sesión de una operadora: entra con el PIN de encargada sin perder la sesión de la operadora. */
+  const desbloquear = useCallback(
+    async (pin: string) => {
+      if (sesion?.tipo !== 'operadora') return
+      const tokenOp = localStorage.getItem(CLAVE_TOKEN)
+      const r = await api<{ token: string }>('login', 'POST', { quien: 'admin', pin })
+      if (tokenOp) localStorage.setItem(CLAVE_TOKEN_OP, tokenOp)
+      localStorage.setItem(CLAVE_OP_ID, sesion.operadoraId)
+      localStorage.setItem(CLAVE_TOKEN, r.token)
+      setOperadoraBase(sesion.operadoraId)
+      await recargar()
+    },
+    [sesion, recargar],
+  )
+
+  /** Cierra la sesión de encargada y vuelve a la de la operadora. */
+  const bloquear = useCallback(async () => {
+    const tokenOp = localStorage.getItem(CLAVE_TOKEN_OP)
+    if (!tokenOp) return
+    try {
+      await api('logout', 'POST')
+    } catch {
+      // igual se vuelve a la operadora
+    }
+    localStorage.setItem(CLAVE_TOKEN, tokenOp)
+    localStorage.removeItem(CLAVE_TOKEN_OP)
+    localStorage.removeItem(CLAVE_OP_ID)
+    setOperadoraBase(null)
+    await recargar()
+  }, [recargar])
+
+  return { datos, sesion, operadoraBase, cargando, aviso, actualizar, recargar, iniciar, salir, desbloquear, bloquear }
 }
 
 export function descargarRespaldo(d: Datos) {

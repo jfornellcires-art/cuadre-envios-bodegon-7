@@ -10,9 +10,11 @@ interface Props {
   soloAbiertos?: boolean
   /** false = la operadora viendo sus propios turnos. */
   esAdmin?: boolean
+  /** Mostrar solo los turnos de esta operadora ("Mis turnos"). */
+  soloDe?: string
 }
 
-export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true }: Props) {
+export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true, soloDe }: Props) {
   const [operadora, setOperadora] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
@@ -20,6 +22,7 @@ export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true }: P
 
   const lista = datos.turnos
     .filter((t) => !soloAbiertos || t.estado === 'abierto')
+    .filter((t) => !soloDe || t.operadoraId === soloDe)
     .filter((t) => !operadora || t.operadoraId === operadora)
     .filter((t) => !desde || t.fecha >= desde)
     .filter((t) => !hasta || t.fecha <= hasta)
@@ -39,9 +42,9 @@ export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true }: P
 
   return (
     <div className="card">
-      <h2>{soloAbiertos ? 'Turnos abiertos ahora' : esAdmin ? 'Historial de turnos' : 'Mis turnos'}</h2>
+      <h2>{soloAbiertos ? 'Turnos abiertos ahora' : soloDe ? 'Mis turnos' : 'Historial de turnos'}</h2>
       <div className="filtros">
-        {esAdmin && (
+        {!soloDe && (
           <label>
             Operadora
             <select value={operadora} onChange={(e) => setOperadora(e.target.value)}>
