@@ -112,7 +112,10 @@ describe('entregas (pagos en cash)', () => {
   it('la caja = fondo + (total − débito) − entregas − cancelados', () => {
     // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → caja 200 + 415 − 250 − 15 = 350
     const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15, entregas: 250 } } })
-    expect(cuadreTurno({ ...t, efectivoContado: 350 }).diferencia).toBe(0)
+    const c = cuadreTurno({ ...t, efectivoContado: 350 })
+    expect(c.cashEsperado).toBe(150) // 927 − 512 − 15 − 250
+    expect(c.cash).toBe(150) // 350 − 200
+    expect(c.diferencia).toBe(0)
     expect(cuadreTurno({ ...t, efectivoContado: 340 }).diferencia).toBe(-10)
   })
 
