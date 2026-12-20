@@ -9,8 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "api": "npm run build && wrangler pages dev --port 8788",
-    "typecheck": "tsc -b && tsc -p functions/tsconfig.json"
+    "api": "npm run build && wrangler dev --port 8788",
+    "typecheck": "tsc -b && tsc -p worker/tsconfig.json"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -29,20 +29,21 @@ Requiere Node.js 20 o más nuevo.
 
 ```bash
 npm install
-npm run api      # servidor local con la API y una base D1 local (puerto 8788)
+npm run api      # Worker local con la API y una base D1 local (puerto 8788)
 npm run dev      # en otra terminal: la app en http://localhost:5173 (usa la API local)
 npm test         # pruebas del cálculo del cuadre
 npm run typecheck
 npm run build    # genera la versión final en dist/
 ```
 
-La API está en `functions/api/[[path]].ts` (Cloudflare Pages Functions). Las tablas se crean solas la
+La API está en `worker/api.ts` y el punto de entrada en `worker/index.ts` (Cloudflare Worker con archivos estáticos). Las tablas se crean solas la
 primera vez. La base de producción se configura en `wrangler.toml`.
 
-## Publicar en Cloudflare Pages
+## Publicar en Cloudflare (Workers)
 
-- Framework preset: **React (Vite)**
+El proyecto en Cloudflare es un Worker conectado a este repo (Workers Builds):
+
 - Build command: `npm run build`
-- Build output directory: `dist`
+- Deploy command: `npx wrangler deploy`
+- `wrangler.toml` define la app (`dist/`), la API (`worker/index.ts`) y la base D1 `cuadre-bodegon` como `DB`.
 - Versión de Node: la toma de `.nvmrc` (22)
-- Base de datos: D1 `cuadre-bodegon`, enlazada como `DB` en `wrangler.toml`

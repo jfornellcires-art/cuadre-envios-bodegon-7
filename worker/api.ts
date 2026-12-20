@@ -1,13 +1,14 @@
 /// <reference types="@cloudflare/workers-types" />
 /**
- * API de la app (Cloudflare Pages Functions + base de datos D1).
+ * API de la app (Cloudflare Worker + base de datos D1).
  * Todas las rutas empiezan con /api/.
  */
-import type { Compania, Datos, Operadora, ResumenDia, Turno } from '../../src/types'
-import { COMPANIAS_INICIALES } from '../../src/defaults'
+import type { Compania, Datos, Operadora, ResumenDia, Turno } from '../src/types'
+import { COMPANIAS_INICIALES } from '../src/defaults'
 
-interface Env {
+export interface Env {
   DB: D1Database
+  ASSETS: Fetcher
 }
 
 interface Config {
@@ -117,12 +118,11 @@ function turnoValido(t: unknown): t is Turno {
   )
 }
 
-export const onRequest: PagesFunction<Env> = async ({ request, env, params }) => {
+export async function manejarApi(request: Request, env: Env, partes: string[]): Promise<Response> {
   const db = env.DB
   if (!db) return error(500, 'La base de datos (D1) no está conectada al proyecto.')
   await esquema(db)
 
-  const partes = (params.path as string[] | undefined) ?? []
   const ruta = partes.join('/')
   const metodo = request.method
   const cuerpo = async <T>() => (await request.json()) as T
