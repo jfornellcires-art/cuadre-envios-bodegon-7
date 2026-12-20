@@ -89,3 +89,14 @@ button.primary { background: var(--azul); color: #fff; border-color: var(--azul)
   .cuerpo { display: block; }
 }
 .acciones-head { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Operaciones una por una */
+.grid.turno button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--azul); cursor: pointer; text-align: left; }
+.grid.turno tr.abierta td { background: #eef4ff; }
+.grid.turno tr.detalle > td { background: #fafbfc; padding: 10px; }
+.nueva-op { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
+.nueva-op input.num { width: 110px; }
+.nueva-op .error { flex-basis: 100%; margin: 0; }
+.grid.ops tr.debito td:nth-child(2) { color: var(--rojo); }
+.grid.ops tr.pago td:nth-child(2) { color: #8a5a00; }
+@media print { .grid.turno tr.detalle { display: none; } }

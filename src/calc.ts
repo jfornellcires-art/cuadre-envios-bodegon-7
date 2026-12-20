@@ -1,7 +1,49 @@
-import type { Compania, LineaTurno, ResumenDia, Turno } from './types'
+import type { Compania, LineaTurno, Operacion, ResumenDia, Turno, TipoOperacion } from './types'
 import { r2 } from './money'
 
-export const LINEA_VACIA: LineaTurno = { recibos: 0, envios: 0, debitos: 0, cancelados: 0 }
+export const LINEA_VACIA: LineaTurno = { recibos: 0, envios: 0, debitos: 0, cancelados: 0, pagos: 0 }
+
+export const ETIQUETA_TIPO: Record<TipoOperacion, string> = {
+  cash: 'Cash',
+  debito: 'Débito / tarjeta',
+  pago: 'Pago en cash',
+}
+
+/** Lo que cobra la oficina en una operación: monto + fee. Un pago en cash es solo el monto que sale. */
+export const totalOperacion = (o: Operacion) => r2((o.monto || 0) + (o.tipo === 'pago' ? 0 : o.fee || 0))
+
+/**
+ * Línea de una compañía calculada de sus operaciones.
+ * Recibos = cash + débitos (monto + fee). Débitos = las de tarjeta. Pagos = pagos en cash.
+ * Los cancelados se siguen escribiendo a mano y se conservan.
+ */
+export function lineaDeOperaciones(ops: Operacion[], companiaId: string, cancelados: number): LineaTurno {
+  let recibos = 0
+  let debitos = 0
+  let pagos = 0
+  let envios = 0
+  for (const o of ops) {
+    if (o.companiaId !== companiaId) continue
+    const v = totalOperacion(o)
+    if (o.tipo === 'pago') pagos += v
+    else {
+      recibos += v
+      envios += 1
+      if (o.tipo === 'debito') debitos += v
+    }
+  }
+  return { recibos: r2(recibos), envios, debitos: r2(debitos), cancelados, pagos: r2(pagos) }
+}
+
+/** Devuelve el turno con sus operaciones cambiadas y la línea de esa compañía recalculada. */
+export function conOperaciones(t: Turno, companiaId: string, operaciones: Operacion[]): Turno {
+  const cancelados = t.lineas[companiaId]?.cancelados ?? 0
+  return {
+    ...t,
+    operaciones,
+    lineas: { ...t.lineas, [companiaId]: lineaDeOperaciones(operaciones, companiaId, cancelados) },
+  }
+}
 
 export const linea = (t: Turno, companiaId: string): LineaTurno =>
   t.lineas[companiaId] ?? LINEA_VACIA
@@ -10,10 +52,11 @@ export interface CuadreTurno {
   totalRecibos: number
   totalDebitos: number
   totalCancelados: number
+  totalPagos: number
   totalEnvios: number
   cash: number
   entregado: number
-  /** entregado − recibos. Positivo = sobrante, negativo = faltante. */
+  /** entregado = cash + débitos + cancelados + pagos en cash. entregado − recibos. Positivo = sobrante, negativo = faltante. */
   diferencia: number
 }
 
@@ -22,18 +65,21 @@ export function cuadreTurno(t: Turno): CuadreTurno {
   let totalDebitos = 0
   let totalCancelados = 0
   let totalEnvios = 0
+  let totalPagos = 0
   for (const l of Object.values(t.lineas)) {
     totalRecibos += l.recibos || 0
     totalDebitos += l.debitos || 0
     totalCancelados += l.cancelados || 0
     totalEnvios += l.envios || 0
+    totalPagos += l.pagos || 0
   }
   const cash = r2((t.efectivoContado || 0) - (t.fondoInicial || 0))
-  const entregado = r2(cash + totalDebitos + totalCancelados)
+  const entregado = r2(cash + totalDebitos + totalCancelados + totalPagos)
   return {
     totalRecibos: r2(totalRecibos),
     totalDebitos: r2(totalDebitos),
     totalCancelados: r2(totalCancelados),
+    totalPagos: r2(totalPagos),
     totalEnvios,
     cash,
     entregado,
@@ -93,7 +139,7 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
       c.activa ||
       turnos.some((t) => {
         const l = t.lineas[c.id]
-        return !!l && !!(l.recibos || l.envios || l.debitos || l.cancelados)
+        return !!l && !!(l.recibos || l.envios || l.debitos || l.cancelados || l.pagos)
       }) ||
       !!resumen?.out[c.id],
   )

@@ -7,8 +7,9 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 1. **Primera vez:** entrar como *Encargada / Administración* con PIN `0000`.
    En **Configuración** agregar las operadoras (PIN inicial `1234`) y cambiar el PIN de encargada.
-2. **Operadora:** entra con su nombre y PIN, abre su turno (fondo inicial de caja), escribe por compañía
-   recibos, # envíos, débitos y cancelados, y al final el efectivo contado. Ve en vivo si tiene
+2. **Operadora:** entra con su nombre y PIN, abre su turno (fondo inicial de caja), toca cada compañía y entra
+   sus operaciones una por una (tipo cash, débito/tarjeta o pago en cash; monto, fee y # de confirmación).
+   Recibos, débitos, # envíos y pagos se suman solos; los cancelados se escriben aparte. Al final escribe el efectivo contado. Ve en vivo si tiene
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
 3. **Encargada:** trabaja en una sola página con menú lateral (en el celular se abre con ☰):
    - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día.
@@ -20,8 +21,10 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 ### Fórmula del cuadre
 
 - Cash = efectivo contado − fondo inicial
-- Entregado = cash + débitos + cancelados
+- Recibos de una compañía = operaciones cash + débito (monto + fee)
+- Entregado = cash + débitos + cancelados + pagos en cash
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)
+- Dicho de otra forma: la caja debe tener fondo + cobros en cash − pagos en cash − cancelados.
 
 Desde la v2 los datos se guardan en la nube (Cloudflare D1), así que la PC y el celular ven lo mismo.
 La app se actualiza sola cada 15 segundos. Si este navegador tiene datos de la v1, la encargada los puede
