@@ -23,10 +23,10 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 - Cash = efectivo contado − fondo inicial
 - Recibos de una compañía = total entrado (cash + débito, con fee); cash cobrado = total − débito
-- Cash que debe haber = total − débitos − cancelados − entregas; cash contado = efectivo contado − fondo
-- Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + cancelados + entregas, comparado con el total)
+- Cash que debe haber = total − débitos − entregas (el Total del portal ya viene sin cancelados; los cancelados son solo un dato); cash contado = efectivo contado − fondo
+- Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)
-- Dicho de otra forma: la caja debe tener fondo + (total − débito) − entregas − cancelados.
+- Dicho de otra forma: la caja debe tener fondo + (total − débito) − entregas.
 
 Desde la v2 los datos se guardan en la nube (Cloudflare D1), así que la PC y el celular ven lo mismo.
 La app se actualiza sola cada 15 segundos. Si este navegador tiene datos de la v1, la encargada los puede

@@ -202,7 +202,7 @@ export function hojaCuadre(
     [],
     ...conCancelados.map((co) =>
       fila(
-        nombreCo(`CANCELADOS ${co.nombre}`),
+        nombreCo(`CANCELADOS ${co.nombre} (INFO)`),
         cols.map((c) => sumaLinea(c.turnos, co.id, "cancelados")),
       ),
     ),
@@ -214,7 +214,7 @@ export function hojaCuadre(
     ),
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
-      cuadres.map((c) => r2(c.cancelados + c.entregas)),
+      cuadres.map((c) => c.entregas),
       AMARILLO_NEGRITA,
     ),
     [],
