@@ -102,3 +102,13 @@ button.primary { background: var(--azul); color: #fff; border-color: var(--azul)
 @media print { .grid.turno tr.detalle { display: none; } }
 
 .codigo-equipo strong { font-size: 1.6rem; letter-spacing: 0.2em; }
+
+/* Revisión al cerrar turno */
+.revision { margin-top: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid; }
+.revision.mal { background: #fdecec; border-color: #e5a3a3; }
+.revision.dudosa { background: #fff6e0; border-color: #e8c46a; }
+.revision ul { margin: 6px 0; padding-left: 20px; }
+
+/* Panel: por operadora */
+.por-operadora { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.por-operadora .tarjeta small { color: #667085; }

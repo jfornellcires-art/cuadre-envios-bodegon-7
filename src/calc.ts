@@ -144,3 +144,57 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
       !!resumen?.out[c.id],
   )
 }
+
+/** Límites para avisar de montos dudosos al cerrar un turno. */
+export const LIMITES = {
+  /** Sobrante o faltante a partir del cual se pide confirmar. */
+  diferencia: 10,
+  /** Monto de una sola operación que parece demasiado alto. */
+  montoAlto: 3000,
+  /** Fee mayor que este % del monto. */
+  feePorciento: 20,
+}
+
+export interface Revision {
+  /** No dejan cerrar el turno. */
+  errores: string[]
+  /** Dejan cerrar, pero hay que confirmar. */
+  avisos: string[]
+}
+
+/** Revisa el turno antes de cerrarlo: campos vacíos (errores) y montos dudosos (avisos). */
+export function revisarCierre(t: Turno, companias: Compania[]): Revision {
+  const errores: string[] = []
+  const avisos: string[] = []
+  const nombre = (id: string) => companias.find((c) => c.id === id)?.nombre ?? id
+  const ops = t.operaciones ?? []
+  const c = cuadreTurno(t)
+  const cashCobrado = r2(c.totalRecibos - c.totalDebitos)
+
+  if (ops.length === 0 && c.totalRecibos === 0 && c.totalPagos === 0)
+    errores.push('No hay ninguna operación entrada en el turno.')
+  if (!(t.efectivoContado > 0) && (t.fondoInicial > 0 || cashCobrado > 0))
+    errores.push('Falta el efectivo contado al cierre.')
+  for (const o of ops) {
+    const donde = `${nombre(o.companiaId)}${o.confirmacion ? ` #${o.confirmacion}` : ''}`
+    if (!o.confirmacion?.trim()) errores.push(`Una operación de ${nombre(o.companiaId)} no tiene número de confirmación.`)
+    if (!(o.monto > 0)) errores.push(`La operación ${donde} no tiene monto.`)
+    if (o.monto >= LIMITES.montoAlto) avisos.push(`Monto alto en ${donde}: ${o.monto.toFixed(2)}. ¿Está bien escrito?`)
+    if (o.tipo !== 'pago' && o.monto > 0 && o.fee > (o.monto * LIMITES.feePorciento) / 100)
+      avisos.push(`El fee de ${donde} (${o.fee.toFixed(2)}) es más del ${LIMITES.feePorciento}% del monto.`)
+  }
+  const confs = new Map<string, number>()
+  for (const o of ops) {
+    const k = `${o.companiaId}|${o.confirmacion.trim()}`
+    confs.set(k, (confs.get(k) ?? 0) + 1)
+  }
+  for (const [k, n] of confs)
+    if (n > 1 && k.split('|')[1]) avisos.push(`La confirmación ${k.split('|')[1]} está repetida en ${nombre(k.split('|')[0])}.`)
+  if (c.totalPagos > r2((t.fondoInicial || 0) + cashCobrado))
+    avisos.push('Los pagos en cash son mayores que el fondo más el cash cobrado.')
+  if (errores.length === 0 && Math.abs(c.diferencia) >= LIMITES.diferencia)
+    avisos.push(
+      `${ETIQUETA_ESTADO[estadoCuadre(c.diferencia)]} de ${Math.abs(c.diferencia).toFixed(2)}. Revise las operaciones y el efectivo contado.`,
+    )
+  return { errores, avisos }
+}

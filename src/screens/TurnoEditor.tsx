@@ -1,5 +1,14 @@
 import { Fragment, useState } from 'react'
-import { ETIQUETA_ESTADO, LINEA_VACIA, companiasVisibles, conOperaciones, cuadreTurno, estadoCuadre } from '../calc'
+import {
+  ETIQUETA_ESTADO,
+  LINEA_VACIA,
+  companiasVisibles,
+  conOperaciones,
+  cuadreTurno,
+  estadoCuadre,
+  revisarCierre,
+  type Revision,
+} from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, usd } from '../money'
 import type { Datos, LineaTurno, Operacion, Turno } from '../types'
@@ -20,6 +29,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
   const estado = estadoCuadre(c.diferencia)
   const operaciones = turno.operaciones ?? []
   const [abierta, setAbierta] = useState<string | null>(null)
+  const [revision, setRevision] = useState<Revision | null>(null)
 
   const cambiarTurno = (cambio: Partial<Turno>) =>
     actualizar((d) => ({
@@ -49,11 +59,21 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       turnos: d.turnos.map((t) => (t.id === turno.id ? conOperaciones(t, companiaId, ops) : t)),
     }))
 
+  const cerrarYa = () => {
+    setRevision(null)
+    cambiarTurno({ estado: 'cerrado', cierre: horaActual() })
+  }
+
   const cerrar = () => {
+    const r = revisarCierre(turno, datos.companias)
+    if (r.errores.length || r.avisos.length) {
+      setRevision(r)
+      return
+    }
     const msg =
       `¿Cerrar el turno?\n\nRecibos: ${usd(c.totalRecibos)}\nEntregado: ${usd(c.entregado)}\n` +
       `${ETIQUETA_ESTADO[estado]}: ${usd(Math.abs(c.diferencia))}`
-    if (window.confirm(msg)) cambiarTurno({ estado: 'cerrado', cierre: horaActual() })
+    if (window.confirm(msg)) cerrarYa()
   }
 
   return (
@@ -194,6 +214,39 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <dd>{usd(Math.abs(c.diferencia))}</dd>
         </div>
       </dl>
+
+      {editable && revision && (
+        <div className={`revision no-print ${revision.errores.length ? 'mal' : 'dudosa'}`} role="alert">
+          {revision.errores.length > 0 && (
+            <>
+              <strong>No se puede cerrar el turno todavía:</strong>
+              <ul>
+                {revision.errores.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {revision.avisos.length > 0 && (
+            <>
+              <strong>Revise antes de cerrar:</strong>
+              <ul>
+                {revision.avisos.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="acciones">
+            {revision.errores.length === 0 && (
+              <button className="primary" onClick={cerrarYa}>
+                Está bien, cerrar el turno
+              </button>
+            )}
+            <button onClick={() => setRevision(null)}>Volver a corregir</button>
+          </div>
+        </div>
+      )}
 
       <div className="acciones no-print">
         {editable && (

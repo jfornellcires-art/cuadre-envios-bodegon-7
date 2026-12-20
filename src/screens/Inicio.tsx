@@ -18,6 +18,16 @@ export function Inicio({ datos, ir }: Props) {
   const diferencia = r2(cuadres.reduce((a, x) => a + x.c.diferencia, 0))
   const estado = estadoCuadre(diferencia)
   const nombre = (id: string) => datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
+  // Sobrante o faltante del día por operadora (suma de sus turnos de hoy).
+  const porOperadora = [...new Set(turnos.map((t) => t.operadoraId))].map((id) => {
+    const suyos = cuadres.filter((x) => x.t.operadoraId === id)
+    return {
+      id,
+      diferencia: r2(suyos.reduce((a, x) => a + x.c.diferencia, 0)),
+      abierto: suyos.some((x) => x.t.estado === 'abierto'),
+      turnos: suyos.length,
+    }
+  })
 
   return (
     <>
@@ -39,6 +49,28 @@ export function Inicio({ datos, ir }: Props) {
           <strong>{turnos.length}</strong>
         </button>
       </div>
+
+      {porOperadora.length > 0 && (
+        <>
+          <h3>Sobrante / faltante por operadora</h3>
+          <div className="por-operadora">
+            {porOperadora.map((p) => {
+              const e = estadoCuadre(p.diferencia)
+              return (
+                <button key={p.id} className={`tarjeta estado ${e}`} onClick={() => ir('turnos/historial')}>
+                  <span>{nombre(p.id)}</span>
+                  <strong>
+                    {ETIQUETA_ESTADO[e]} {usd(Math.abs(p.diferencia))}
+                  </strong>
+                  <small>
+                    {p.turnos} turno{p.turnos > 1 ? 's' : ''} · {p.abierto ? 'abierto (puede cambiar)' : 'cerrado'}
+                  </small>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
 
       <div className="card">
         <h2>Hoy, {fecha}</h2>
