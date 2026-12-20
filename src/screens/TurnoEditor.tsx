@@ -61,7 +61,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       return
     }
     const msg =
-      `¿Cerrar el turno?\n\nRecibos: ${usd(c.totalRecibos)}\nEntregado: ${usd(c.entregado)}\n` +
+      `¿Cerrar el turno?\n\nCash que debe haber: ${usd(c.cashEsperado)}\nCash contado: ${usd(c.cash)}\n` +
       `${ETIQUETA_ESTADO[estado]}: ${usd(Math.abs(c.diferencia))}`
     if (window.confirm(msg)) cerrarYa()
   }
@@ -188,19 +188,15 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <dl className="resultado">
         <div>
-          <dt>Cash (contado − fondo)</dt>
+          <dt>Cash que debe haber (total − débitos − cancelados − entregas)</dt>
+          <dd>{usd(c.cashEsperado)}</dd>
+        </div>
+        <div>
+          <dt>Cash contado (contado − fondo)</dt>
           <dd>{usd(c.cash)}</dd>
         </div>
-        <div>
-          <dt>Entregado (cash + débitos + cancelados + entregas)</dt>
-          <dd>{usd(c.entregado)}</dd>
-        </div>
-        <div>
-          <dt>Total recibos</dt>
-          <dd>{usd(c.totalRecibos)}</dd>
-        </div>
         <div className={`estado ${estado}`}>
-          <dt>{ETIQUETA_ESTADO[estado]}</dt>
+          <dt>Diferencia · {ETIQUETA_ESTADO[estado]}</dt>
           <dd>{usd(Math.abs(c.diferencia))}</dd>
         </div>
       </dl>

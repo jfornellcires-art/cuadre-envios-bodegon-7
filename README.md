@@ -23,7 +23,8 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 - Cash = efectivo contado − fondo inicial
 - Recibos de una compañía = total entrado (cash + débito, con fee); cash cobrado = total − débito
-- Entregado = cash + débitos + cancelados + entregas
+- Cash que debe haber = total − débitos − cancelados − entregas; cash contado = efectivo contado − fondo
+- Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + cancelados + entregas, comparado con el total)
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)
 - Dicho de otra forma: la caja debe tener fondo + (total − débito) − entregas − cancelados.
 

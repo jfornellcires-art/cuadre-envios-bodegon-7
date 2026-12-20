@@ -14,7 +14,9 @@ export interface CuadreTurno {
   totalEntregas: number
   /** Cash cobrado según lo entrado = recibos − débitos. */
   cashCobrado: number
-  /** Cash entregado = efectivo contado − fondo. */
+  /** Cash que debe haber = total − débitos − cancelados − entregas. */
+  cashEsperado: number
+  /** Cash contado = efectivo contado − fondo. */
   cash: number
   /** entregado = cash + débitos + cancelados + entregas. */
   entregado: number
@@ -41,6 +43,7 @@ export function cuadreTurno(t: Turno): CuadreTurno {
     totalCancelados: r2(totalCancelados),
     totalEntregas: r2(totalEntregas),
     cashCobrado: r2(totalRecibos - totalDebitos),
+    cashEsperado: r2(totalRecibos - totalDebitos - totalCancelados - totalEntregas),
     cash,
     entregado,
     diferencia: r2(entregado - totalRecibos),
