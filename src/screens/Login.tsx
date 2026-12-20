@@ -1,25 +1,45 @@
-import { useState } from 'react'
-import type { Datos } from '../types'
+import { useEffect, useState } from 'react'
+import { api } from '../store'
 
-export type Sesion = { tipo: 'operadora'; operadoraId: string } | { tipo: 'admin' }
+interface Props {
+  onEntrar: (quien: string, pin: string) => Promise<void>
+}
 
-export function Login({ datos, onEntrar }: { datos: Datos; onEntrar: (s: Sesion) => void }) {
-  const activas = datos.operadoras.filter((o) => o.activa)
-  const [quien, setQuien] = useState<string>(activas[0]?.id ?? 'admin')
+export function Login({ onEntrar }: Props) {
+  const [operadoras, setOperadoras] = useState<{ id: string; nombre: string }[] | null>(null)
+  const [quien, setQuien] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  const entrar = (e: React.FormEvent) => {
+  useEffect(() => {
+    api<{ operadoras: { id: string; nombre: string }[] }>('publico')
+      .then((r) => {
+        setOperadoras(r.operadoras)
+        setQuien(r.operadoras[0]?.id ?? 'admin')
+      })
+      .catch(() => {
+        setOperadoras([])
+        setQuien('admin')
+        setError('No hay conexión con el servidor.')
+      })
+  }, [])
+
+  const entrar = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (quien === 'admin') {
-      if (pin === datos.pinAdmin) return onEntrar({ tipo: 'admin' })
-    } else {
-      const op = datos.operadoras.find((o) => o.id === quien)
-      if (op && pin === op.pin) return onEntrar({ tipo: 'operadora', operadoraId: op.id })
+    setEnviando(true)
+    setError('')
+    try {
+      await onEntrar(quien, pin)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo entrar')
+      setPin('')
+    } finally {
+      setEnviando(false)
     }
-    setError('PIN incorrecto')
-    setPin('')
   }
+
+  if (!operadoras) return <p className="card login">Cargando…</p>
 
   return (
     <form className="card login" onSubmit={entrar}>
@@ -27,7 +47,7 @@ export function Login({ datos, onEntrar }: { datos: Datos; onEntrar: (s: Sesion)
       <label>
         ¿Quién es?
         <select value={quien} onChange={(e) => setQuien(e.target.value)}>
-          {activas.map((o) => (
+          {operadoras.map((o) => (
             <option key={o.id} value={o.id}>
               {o.nombre}
             </option>
@@ -46,13 +66,12 @@ export function Login({ datos, onEntrar }: { datos: Datos; onEntrar: (s: Sesion)
         />
       </label>
       {error && <p className="error">{error}</p>}
-      <button type="submit" className="primary">
-        Entrar
+      <button type="submit" className="primary" disabled={enviando}>
+        {enviando ? 'Entrando…' : 'Entrar'}
       </button>
-      {activas.length === 0 && (
+      {operadoras.length === 0 && (
         <p className="hint">
-          Primera vez: entre como Encargada (PIN inicial 0000) y agregue las operadoras en
-          Configuración.
+          Primera vez: entre como Encargada (PIN inicial 0000) y agregue las operadoras en Configuración.
         </p>
       )}
     </form>

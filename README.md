@@ -19,8 +19,9 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 - Entregado = cash + débitos + cancelados
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)
 
-> **Importante (v1):** los datos se guardan en el navegador de la PC donde se usa la app.
-> Descargue un respaldo cada día en *Configuración → Descargar respaldo*.
+Desde la v2 los datos se guardan en la nube (Cloudflare D1), así que la PC y el celular ven lo mismo.
+La app se actualiza sola cada 15 segundos. Si este navegador tiene datos de la v1, la encargada los puede
+subir en *Configuración → Subir a la nube*.
 
 ## Para desarrollo
 
@@ -28,10 +29,15 @@ Requiere Node.js 20 o más nuevo.
 
 ```bash
 npm install
-npm run dev      # abre la app en http://localhost:5173
+npm run api      # servidor local con la API y una base D1 local (puerto 8788)
+npm run dev      # en otra terminal: la app en http://localhost:5173 (usa la API local)
 npm test         # pruebas del cálculo del cuadre
+npm run typecheck
 npm run build    # genera la versión final en dist/
 ```
+
+La API está en `functions/api/[[path]].ts` (Cloudflare Pages Functions). Las tablas se crean solas la
+primera vez. La base de producción se configura en `wrangler.toml`.
 
 ## Publicar en Cloudflare Pages
 
@@ -39,3 +45,4 @@ npm run build    # genera la versión final en dist/
 - Build command: `npm run build`
 - Build output directory: `dist`
 - Versión de Node: la toma de `.nvmrc` (22)
+- Base de datos: D1 `cuadre-bodegon`, enlazada como `DB` en `wrangler.toml`

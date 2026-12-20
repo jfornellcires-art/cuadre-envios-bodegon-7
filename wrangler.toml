@@ -1,0 +1,9 @@
+# Configuración de Cloudflare Pages + base de datos D1.
+name = "cuadre-envios-bodegon-7"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cuadre-bodegon"
+database_id = "be2f50f2-bb04-412d-8131-42e19a59d819"

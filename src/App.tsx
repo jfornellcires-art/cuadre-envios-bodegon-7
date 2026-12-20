@@ -1,21 +1,20 @@
 import { useState } from 'react'
-import { useDatos } from './store'
+import { useNube } from './store'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
-import { Login, type Sesion } from './screens/Login'
+import { Login } from './screens/Login'
 import { MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
 
 type Pantalla = 'resumen' | 'historial' | 'config'
 
 export default function App() {
-  const { datos, actualizar, reemplazar } = useDatos()
-  const [sesion, setSesion] = useState<Sesion | null>(null)
+  const { datos, sesion, cargando, aviso, actualizar, recargar, iniciar, salir } = useNube()
   const [pantalla, setPantalla] = useState<Pantalla>('resumen')
 
   const nombre =
     sesion?.tipo === 'operadora'
-      ? datos.operadoras.find((o) => o.id === sesion.operadoraId)?.nombre
+      ? datos?.operadoras.find((o) => o.id === sesion.operadoraId)?.nombre
       : sesion?.tipo === 'admin'
         ? 'Encargada'
         : null
@@ -27,18 +26,22 @@ export default function App() {
         {sesion && (
           <div className="usuario">
             <span>{nombre}</span>
-            <button onClick={() => setSesion(null)}>Salir</button>
+            <button onClick={() => void salir()}>Salir</button>
           </div>
         )}
       </header>
 
-      {!sesion && <Login datos={datos} onEntrar={setSesion} />}
+      {aviso && <p className="aviso no-print">{aviso}</p>}
 
-      {sesion?.tipo === 'operadora' && (
+      {cargando && <p className="card">Cargando…</p>}
+
+      {!cargando && (!sesion || !datos) && <Login onEntrar={iniciar} />}
+
+      {!cargando && datos && sesion?.tipo === 'operadora' && (
         <MiTurno datos={datos} operadoraId={sesion.operadoraId} actualizar={actualizar} />
       )}
 
-      {sesion?.tipo === 'admin' && (
+      {!cargando && datos && sesion?.tipo === 'admin' && (
         <>
           <nav className="tabs no-print">
             <button className={pantalla === 'resumen' ? 'on' : ''} onClick={() => setPantalla('resumen')}>
@@ -53,7 +56,7 @@ export default function App() {
           </nav>
           {pantalla === 'resumen' && <Resumen datos={datos} actualizar={actualizar} />}
           {pantalla === 'historial' && <Historial datos={datos} actualizar={actualizar} />}
-          {pantalla === 'config' && <Configuracion datos={datos} actualizar={actualizar} reemplazar={reemplazar} />}
+          {pantalla === 'config' && <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} />}
         </>
       )}
     </div>

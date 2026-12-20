@@ -1,48 +1,168 @@
-import { useCallback, useEffect, useState } from 'react'
-import { datosIniciales } from './defaults'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Datos } from './types'
 
 /**
- * Capa de datos. En v1 guarda todo en el navegador (localStorage).
- * En v2 se cambia esta capa por una base de datos en la nube sin tocar las pantallas.
+ * Capa de datos v2: todo se guarda en la nube (Cloudflare D1) a través de /api.
+ * Las pantallas solo usan `datos` y `actualizar`; esta capa envía los cambios.
  */
-const CLAVE = 'cuadre-envios-bodegon-7:datos'
 
-export function cargar(): Datos {
-  try {
-    const raw = localStorage.getItem(CLAVE)
-    if (!raw) return datosIniciales()
-    const d = JSON.parse(raw) as Datos
-    if (d.version !== 1) return datosIniciales()
-    return d
-  } catch {
-    return datosIniciales()
+export type Sesion = { tipo: 'operadora'; operadoraId: string } | { tipo: 'admin' }
+type SesionApi = { rol: 'admin' } | { rol: 'operadora'; operadoraId: string }
+
+const CLAVE_TOKEN = 'cuadre-envios-bodegon-7:token'
+const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
+const REFRESCO_MS = 15_000
+
+export class ErrorApi extends Error {
+  status: number
+  constructor(status: number, mensaje: string) {
+    super(mensaje)
+    this.status = status
   }
 }
 
-export function guardar(d: Datos) {
-  localStorage.setItem(CLAVE, JSON.stringify(d))
+export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
+  const token = localStorage.getItem(CLAVE_TOKEN)
+  const res = await fetch(`/api/${ruta}`, {
+    method: metodo,
+    headers: {
+      ...(cuerpo !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+  })
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string }
+  if (!res.ok) throw new ErrorApi(res.status, data.error ?? `Error ${res.status}`)
+  return data
 }
 
-export function useDatos() {
-  const [datos, setDatos] = useState<Datos>(cargar)
+const aSesion = (s: SesionApi): Sesion =>
+  s.rol === 'admin' ? { tipo: 'admin' } : { tipo: 'operadora', operadoraId: s.operadoraId }
 
-  useEffect(() => {
-    guardar(datos)
-  }, [datos])
+export async function entrar(quien: string, pin: string): Promise<void> {
+  const r = await api<{ token: string }>('login', 'POST', { quien, pin })
+  localStorage.setItem(CLAVE_TOKEN, r.token)
+}
 
-  // Mantiene varias pestañas del navegador sincronizadas.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === CLAVE) setDatos(cargar())
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+export const cambiarPin = (id: string, pin: string) => api('pin', 'PUT', { id, pin })
+
+export const importarRespaldo = (d: Datos) => api<{ turnos: number }>('importar', 'POST', d)
+
+/** Datos de la versión 1 que quedaron guardados en este navegador, si hay. */
+export function datosV1(): Datos | null {
+  try {
+    const raw = localStorage.getItem(CLAVE_V1)
+    if (!raw) return null
+    const d = JSON.parse(raw) as Datos
+    return d.version === 1 && (d.turnos.length > 0 || d.operadoras.length > 0) ? d : null
+  } catch {
+    return null
+  }
+}
+export const olvidarV1 = () => localStorage.removeItem(CLAVE_V1)
+
+export function useNube() {
+  const [datos, setDatos] = useState<Datos | null>(null)
+  const [sesion, setSesion] = useState<Sesion | null>(null)
+  const [cargando, setCargando] = useState(() => !!localStorage.getItem(CLAVE_TOKEN))
+  const [aviso, setAviso] = useState('')
+  const ref = useRef<Datos | null>(null)
+  const enviando = useRef(0)
+
+  const salirLocal = useCallback(() => {
+    localStorage.removeItem(CLAVE_TOKEN)
+    ref.current = null
+    setDatos(null)
+    setSesion(null)
   }, [])
 
-  const actualizar = useCallback((fn: (d: Datos) => Datos) => setDatos((d) => fn(d)), [])
+  const recargar = useCallback(async () => {
+    try {
+      const r = await api<{ datos: Datos; sesion: SesionApi }>('estado')
+      if (enviando.current > 0) return // no pisar cambios que se están guardando
+      ref.current = r.datos
+      setDatos(r.datos)
+      setSesion(aSesion(r.sesion))
+      setAviso('')
+    } catch (e) {
+      if (e instanceof ErrorApi && e.status === 401) salirLocal()
+      else setAviso('Sin conexión con el servidor. Se reintentará.')
+    } finally {
+      setCargando(false)
+    }
+  }, [salirLocal])
 
-  return { datos, actualizar, reemplazar: setDatos }
+  useEffect(() => {
+    if (localStorage.getItem(CLAVE_TOKEN)) void recargar()
+  }, [recargar])
+
+  // Refresca para ver lo que entran otros equipos.
+  useEffect(() => {
+    if (!sesion) return
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void recargar()
+    }, REFRESCO_MS)
+    return () => window.clearInterval(id)
+  }, [sesion, recargar])
+
+  const enviar = useCallback(
+    async (envios: Promise<unknown>[]) => {
+      enviando.current++
+      try {
+        await Promise.all(envios)
+      } catch (e) {
+        setAviso(`No se pudo guardar: ${e instanceof Error ? e.message : 'error'}`)
+        enviando.current--
+        await recargar()
+        return
+      }
+      enviando.current--
+    },
+    [recargar],
+  )
+
+  const actualizar = useCallback(
+    (fn: (d: Datos) => Datos) => {
+      const previo = ref.current
+      if (!previo) return
+      const nuevo = fn(previo)
+      ref.current = nuevo
+      setDatos(nuevo)
+
+      const envios: Promise<unknown>[] = []
+      for (const t of nuevo.turnos) {
+        if (previo.turnos.find((p) => p.id === t.id) !== t) envios.push(api(`turnos/${t.id}`, 'PUT', t))
+      }
+      for (const [fecha, r] of Object.entries(nuevo.resumenes)) {
+        if (previo.resumenes[fecha] !== r) envios.push(api(`resumenes/${fecha}`, 'PUT', r))
+      }
+      if (previo.companias !== nuevo.companias || previo.operadoras !== nuevo.operadoras) {
+        envios.push(api('config', 'PUT', { companias: nuevo.companias, operadoras: nuevo.operadoras }))
+      }
+      if (envios.length) void enviar(envios)
+    },
+    [enviar],
+  )
+
+  const iniciar = useCallback(
+    async (quien: string, pin: string) => {
+      await entrar(quien, pin)
+      setCargando(true)
+      await recargar()
+    },
+    [recargar],
+  )
+
+  const salir = useCallback(async () => {
+    try {
+      await api('logout', 'POST')
+    } catch {
+      // aunque falle, se sale en este equipo
+    }
+    salirLocal()
+  }, [salirLocal])
+
+  return { datos, sesion, cargando, aviso, actualizar, recargar, iniciar, salir }
 }
 
 export function descargarRespaldo(d: Datos) {
