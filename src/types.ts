@@ -19,11 +19,13 @@ export interface Operadora {
 /**
  * Montos que la operadora escribe para una compañía en su turno (USD).
  * recibos = total cobrado (cash + débito, con fee). cash = recibos − debitos.
+ * entregas = pagos en cash a clientes que cobran un envío (sale de la caja).
  */
 export interface LineaTurno {
   recibos: number
   debitos: number
   cancelados: number
+  entregas?: number
 }
 
 export interface Turno {

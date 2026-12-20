@@ -108,6 +108,22 @@ describe('totales por compañía', () => {
   })
 })
 
+describe('entregas (pagos en cash)', () => {
+  it('la caja = fondo + (total − débito) − entregas − cancelados', () => {
+    // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → caja 200 + 415 − 250 − 15 = 350
+    const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15, entregas: 250 } } })
+    expect(cuadreTurno({ ...t, efectivoContado: 350 }).diferencia).toBe(0)
+    expect(cuadreTurno({ ...t, efectivoContado: 340 }).diferencia).toBe(-10)
+  })
+
+  it('avisa si las entregas pasan el fondo más el cash cobrado', () => {
+    const t = turno({ fondoInicial: 100, efectivoContado: 0.01, lineas: { ria: { recibos: 50, debitos: 0, cancelados: 0, entregas: 200 } } })
+    expect(revisarCierre(t, COMPANIAS_INICIALES).avisos).toContain(
+      'Las entregas son mayores que el fondo más el cash cobrado. ¿Están bien escritas?',
+    )
+  })
+})
+
 describe('revisarCierre', () => {
   const ria = (recibos: number, debitos = 0) => ({ ria: { recibos, debitos, cancelados: 0 } })
 
