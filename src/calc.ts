@@ -16,7 +16,7 @@ export interface CuadreTurno {
   cashCobrado: number
   /** Cash que debe haber = total − débitos − entregas (el total del portal ya viene sin cancelados). */
   cashEsperado: number
-  /** Cash contado = efectivo contado − fondo. */
+  /** Cash contado = efectivo contado (la operadora cuenta sin el fondo; el fondo es solo dato). */
   cash: number
   /** entregado = cash + débitos + entregas. */
   entregado: number
@@ -35,7 +35,7 @@ export function cuadreTurno(t: Turno): CuadreTurno {
     totalCancelados += l.cancelados || 0
     totalEntregas += l.entregas || 0
   }
-  const cash = r2((t.efectivoContado || 0) - (t.fondoInicial || 0))
+  const cash = r2(t.efectivoContado || 0)
   // Los cancelados ya vienen restados en el Total del portal: solo se muestran, no entran al cuadre.
   const entregado = r2(cash + totalDebitos + totalEntregas)
   return {
@@ -125,7 +125,7 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
 
   if (c.totalRecibos === 0 && c.totalDebitos === 0 && c.totalCancelados === 0 && c.totalEntregas === 0)
     errores.push('No hay ningún total entrado en el turno.')
-  if (!(t.efectivoContado > 0) && (t.fondoInicial > 0 || c.cashCobrado > 0))
+  if (!(t.efectivoContado > 0) && c.cashEsperado > 0.005)
     errores.push('Falta el efectivo contado al cierre.')
   for (const [id, l] of Object.entries(t.lineas)) {
     if ((l.debitos || 0) > (l.recibos || 0) + 0.005)

@@ -39,11 +39,11 @@ describe('cuadreTurno', () => {
     expect(estadoCuadre(c.diferencia)).toBe('sobrante')
   })
 
-  it('resta el fondo inicial del efectivo contado', () => {
+  it('el fondo no se resta: el efectivo se cuenta sin el fondo', () => {
     const c = cuadreTurno(
       turno({
         fondoInicial: 200,
-        efectivoContado: 700,
+        efectivoContado: 500,
         lineas: { ria: { recibos: 500, debitos: 0, cancelados: 0 } },
       }),
     )
@@ -100,23 +100,32 @@ describe('totales por compañía', () => {
   it('cash = total − débito y la caja cuadra', () => {
     // Ria: total 927 (cash + débito, con fee), débito 512 → cash 415. Cancelados 15.
     const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15 } } })
-    const c = cuadreTurno({ ...t, efectivoContado: 615 })
+    const c = cuadreTurno({ ...t, efectivoContado: 415 })
     expect(c.cashCobrado).toBe(415)
-    // Entregado = (615 − 200) + 512 = 927 → cuadrado (cancelados solo dato)
+    // Entregado = 415 + 512 = 927 → cuadrado (fondo y cancelados solo dato)
     expect(c.diferencia).toBe(0)
-    expect(cuadreTurno({ ...t, efectivoContado: 605 }).diferencia).toBe(-10)
+    expect(cuadreTurno({ ...t, efectivoContado: 405 }).diferencia).toBe(-10)
   })
 })
 
 describe('entregas (pagos en cash)', () => {
-  it('la caja = fondo + (total − débito) − entregas; los cancelados no se restan', () => {
-    // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → caja 200 + 415 − 250 = 365
+  it('cash que debe haber = total − débito − entregas; fondo y cancelados no entran', () => {
+    // fondo 200, Ria total 927, débito 512, entregas 250, cancelados 15 → debe haber 165 (contado sin fondo)
     const t = turno({ fondoInicial: 200, lineas: { ria: { recibos: 927, debitos: 512, cancelados: 15, entregas: 250 } } })
-    const c = cuadreTurno({ ...t, efectivoContado: 365 })
+    const c = cuadreTurno({ ...t, efectivoContado: 165 })
     expect(c.cashEsperado).toBe(165) // 927 − 512 − 250
-    expect(c.cash).toBe(165) // 365 − 200
+    expect(c.cash).toBe(165)
     expect(c.diferencia).toBe(0)
-    expect(cuadreTurno({ ...t, efectivoContado: 355 }).diferencia).toBe(-10)
+    expect(cuadreTurno({ ...t, efectivoContado: 155 }).diferencia).toBe(-10)
+  })
+
+  it('ejemplo del usuario: 24,500 − 7,000 − 1,200 = 16,300 contado sin fondo → cuadrado', () => {
+    const t = turno({ fondoInicial: 200, efectivoContado: 16300, lineas: { ria: { recibos: 24500, debitos: 7000, cancelados: 0, entregas: 1200 } } })
+    const c = cuadreTurno(t)
+    expect(c.cashEsperado).toBe(16300)
+    expect(c.cash).toBe(16300)
+    expect(c.diferencia).toBe(0)
+    expect(estadoCuadre(c.diferencia)).toBe('cuadrado')
   })
 
   it('avisa si las entregas pasan el fondo más el cash cobrado', () => {
@@ -142,12 +151,12 @@ describe('revisarCierre', () => {
   })
 
   it('un turno cuadrado no tiene avisos', () => {
-    const t = turno({ fondoInicial: 100, efectivoContado: 205, lineas: ria(105) })
+    const t = turno({ fondoInicial: 100, efectivoContado: 105, lineas: ria(105) })
     expect(revisarCierre(t, COMPANIAS_INICIALES)).toEqual({ errores: [], avisos: [] })
   })
 
   it('avisa de diferencias grandes', () => {
-    const t = turno({ fondoInicial: 100, efectivoContado: 150, lineas: ria(105) })
+    const t = turno({ fondoInicial: 100, efectivoContado: 50, lineas: ria(105) })
     const r = revisarCierre(t, COMPANIAS_INICIALES)
     expect(r.errores).toEqual([])
     expect(r.avisos.some((a) => a.startsWith('Faltante de 55.00'))).toBe(true)

@@ -161,7 +161,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <div className="cierre">
         <label>
-          Fondo inicial de caja
+          Fondo inicial de caja (solo dato, no entra en el cuadre)
           <MoneyInput
             value={turno.fondoInicial}
             disabled={!editable}
@@ -169,7 +169,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           />
         </label>
         <label>
-          Efectivo contado al cierre
+          Efectivo contado al cierre (sin el fondo)
           <MoneyInput
             value={turno.efectivoContado}
             disabled={!editable}
@@ -192,7 +192,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <dd>{usd(c.cashEsperado)}</dd>
         </div>
         <div>
-          <dt>Cash contado (contado − fondo)</dt>
+          <dt>Cash contado (sin fondo)</dt>
           <dd>{usd(c.cash)}</dd>
         </div>
         <div className={`estado ${estado}`}>
