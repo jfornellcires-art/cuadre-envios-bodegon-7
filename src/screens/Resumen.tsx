@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
@@ -11,18 +11,21 @@ interface Props {
   datos: Datos
   actualizar: (fn: (d: Datos) => Datos) => void
   vista: 'cuadre' | 'dia'
+  /** Para ir a cerrar los turnos abiertos. */
+  irAbiertos?: () => void
 }
 
 interface Columna {
   id: string
   nombre: string
+  horario: string
   turnos: Turno[]
 }
 
 const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno) =>
   r2(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0))
 
-export function Resumen({ datos, actualizar, vista }: Props) {
+export function Resumen({ datos, actualizar, vista, irAbiertos }: Props) {
   const [fecha, setFecha] = useState(hoy())
   const [exportando, setExportando] = useState(false)
 
@@ -43,7 +46,8 @@ export function Resumen({ datos, actualizar, vista }: Props) {
         <div className="acciones-head">
           <button
             className="primary"
-            disabled={turnos.length === 0 || exportando}
+            disabled={turnos.length === 0 || abiertos.length > 0 || exportando}
+            title={abiertos.length > 0 ? 'Cierre primero los turnos abiertos' : undefined}
             onClick={async () => {
               setExportando(true)
               try {
@@ -61,14 +65,32 @@ export function Resumen({ datos, actualizar, vista }: Props) {
         </div>
       </div>
 
-      {abiertos.length > 0 && (
+      {abiertos.length > 0 && vista === 'dia' && (
         <p className="aviso">
           Hay {abiertos.length} turno(s) abierto(s) este día. El resumen cambia hasta que se cierren.
         </p>
       )}
       {turnos.length === 0 && <p className="muted">No hay turnos para {fecha}.</p>}
 
-      {turnos.length > 0 && vista === 'cuadre' && <VistaCuadre datos={datos} fecha={fecha} turnos={turnos} />}
+      {turnos.length > 0 && vista === 'cuadre' && <TurnosDelDia datos={datos} turnos={turnos} />}
+      {abiertos.length > 0 && vista === 'cuadre' && (
+        <div className="aviso bloqueo no-print">
+          <p>
+            <b>
+              Hay {abiertos.length} turno(s) abierto(s) este día. Para hacer el cuadre diario hay que cerrar todos los
+              turnos.
+            </b>
+          </p>
+          {irAbiertos && (
+            <button className="primary" onClick={irAbiertos}>
+              Ir a cerrar los turnos abiertos
+            </button>
+          )}
+        </div>
+      )}
+      {turnos.length > 0 && abiertos.length === 0 && vista === 'cuadre' && (
+        <VistaCuadre datos={datos} fecha={fecha} turnos={turnos} />
+      )}
       {turnos.length > 0 && vista === 'dia' && (
         <VistaDia datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen} />
       )}
@@ -138,17 +160,52 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
   )
 }
 
-function columnasPorOperadora(datos: Datos, turnos: Turno[]): Columna[] {
-  const ids = [...new Set(turnos.map((t) => t.operadoraId))]
-  return ids.map((id) => ({
-    id,
-    nombre: datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?',
-    turnos: turnos.filter((t) => t.operadoraId === id),
+/** Una columna por turno (si una operadora hizo dos turnos, salen separados). */
+function columnasPorTurno(datos: Datos, turnos: Turno[]): Columna[] {
+  return columnasCuadre(datos.operadoras, turnos).map((c) => ({
+    id: c.id,
+    nombre: c.nombre,
+    horario: c.horario,
+    turnos: [c.turno],
   }))
 }
 
+/** Lista de los turnos del día: quién, horario, estado y resultado. */
+function TurnosDelDia({ datos, turnos }: { datos: Datos; turnos: Turno[] }) {
+  const cols = columnasCuadre(datos.operadoras, turnos)
+  return (
+    <table className="grid turnos-dia no-print">
+      <thead>
+        <tr>
+          <th>Turno</th>
+          <th>Horario</th>
+          <th>Estado</th>
+          <th>Resultado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {cols.map((c) => {
+          const abierto = c.turno.estado === 'abierto'
+          const d = cuadreTurno(c.turno).diferencia
+          const e = estadoCuadre(d)
+          return (
+            <tr key={c.id} className={abierto ? 'abierto' : undefined}>
+              <td>{c.nombre}</td>
+              <td>{c.horario}</td>
+              <td>{abierto ? '🟡 Abierto' : '✅ Cerrado'}</td>
+              <td className={abierto ? 'muted' : `num estado ${e}`}>
+                {abierto ? 'Falta cerrar' : `${ETIQUETA_ESTADO[e]} ${usd(Math.abs(d))}`}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; turnos: Turno[] }) {
-  const cols = columnasPorOperadora(datos, turnos)
+  const cols = columnasPorTurno(datos, turnos)
   const companias = companiasVisibles(datos.companias, turnos)
   const conDebitos = companias.filter((c) => c.tieneDebitos)
   const conCancelados = companias.filter((c) => c.tieneCancelados)
@@ -172,7 +229,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const entregas = conEntregas.map((c) => filaCompania(c, 'entregas', `Entregas ${c.nombre}`))
 
   const exportar = () => {
-    const head = ['Concepto', ...cols.map((c) => c.nombre), 'Total']
+    const head = ['Concepto', ...cols.map((c) => `${c.nombre} (${c.horario})`), 'Total']
     const fila = (f: { etiqueta: string; vals: number[]; total: number }) => [f.etiqueta, ...f.vals, f.total]
     descargarCSV(`cuadre-diario-${fecha}.csv`, [
       head,
@@ -195,7 +252,10 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
           <tr>
             <th>Compañía</th>
             {cols.map((c) => (
-              <th key={c.id}>{c.nombre}</th>
+              <th key={c.id} title={c.horario}>
+                {c.nombre}
+                <small className="horario">{c.horario}</small>
+              </th>
             ))}
             <th>Total</th>
           </tr>

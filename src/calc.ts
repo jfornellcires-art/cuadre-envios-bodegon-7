@@ -138,3 +138,31 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
     )
   return { errores, avisos }
 }
+
+export interface ColumnaCuadre {
+  /** id del turno. */
+  id: string
+  /** "Yanet", o "Yanet T1" si la operadora hizo más de un turno ese día. */
+  nombre: string
+  /** Horario del turno, p. ej. "08:00 – 16:00". */
+  horario: string
+  turno: Turno
+}
+
+/**
+ * Una columna por turno, ordenadas por operadora y por orden de apertura.
+ * La hora se guarda como texto ("08:00 a. m."), así que el orden sale del id, que empieza con la marca de tiempo.
+ */
+export function columnasCuadre(operadoras: { id: string; nombre: string }[], turnos: Turno[]): ColumnaCuadre[] {
+  const nombreDe = (id: string) => operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
+  const orden = turnos
+    .slice()
+    .sort((a, b) => nombreDe(a.operadoraId).localeCompare(nombreDe(b.operadoraId)) || a.id.slice(0, 8).localeCompare(b.id.slice(0, 8)))
+  const vistos: Record<string, number> = {}
+  return orden.map((t) => {
+    const total = turnos.filter((x) => x.operadoraId === t.operadoraId).length
+    vistos[t.operadoraId] = (vistos[t.operadoraId] ?? 0) + 1
+    const nombre = total > 1 ? `${nombreDe(t.operadoraId)} T${vistos[t.operadoraId]}` : nombreDe(t.operadoraId)
+    return { id: t.id, nombre, horario: `${t.apertura || '?'} – ${t.cierre || 'abierto'}`, turno: t }
+  })
+}

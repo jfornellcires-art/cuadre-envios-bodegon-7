@@ -124,7 +124,9 @@ export default function App() {
             )}
             {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
             {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} />}
-            {esAdmin && actual === 'resumen/cuadre' && <Resumen datos={datos} actualizar={actualizar} vista="cuadre" />}
+            {esAdmin && actual === 'resumen/cuadre' && (
+              <Resumen datos={datos} actualizar={actualizar} vista="cuadre" irAbiertos={() => ir('turnos/abiertos')} />
+            )}
             {esAdmin && actual === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" />}
             {esAdmin && actual === 'turnos/abiertos' && (
               <Historial key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />

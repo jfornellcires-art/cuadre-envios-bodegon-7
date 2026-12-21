@@ -1,6 +1,7 @@
 import type { CellObject, Row, Sheet } from "write-excel-file/browser";
 import {
   LINEA_VACIA,
+  columnasCuadre,
   companiasVisibles,
   cuadreTurno,
   estadoCuadre,
@@ -97,12 +98,10 @@ export function hojaCuadre(
   fecha: string,
   turnos: Turno[],
 ): Sheet<never> {
-  const ids = [...new Set(turnos.map((t) => t.operadoraId))];
-  const cols = ids.map((id) => ({
-    nombre: (
-      datos.operadoras.find((o) => o.id === id)?.nombre ?? "¿?"
-    ).toUpperCase(),
-    turnos: turnos.filter((t) => t.operadoraId === id),
+  // Una columna por turno: si una operadora hizo dos turnos, salen separados (YANET T1, YANET T2).
+  const cols = columnasCuadre(datos.operadoras, turnos).map((c) => ({
+    nombre: c.nombre.toUpperCase(),
+    turnos: [c.turno],
   }));
   const companias = companiasVisibles(datos.companias, turnos);
   const n = cols.length;
