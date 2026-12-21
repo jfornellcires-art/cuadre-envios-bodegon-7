@@ -3,6 +3,8 @@ import {
   LINEA_VACIA,
   bolsasDelDia,
   cashBolsa,
+  comprobarBolsas,
+  explicarDiferencia,
   columnasCuadre,
   companiasVisibles,
   cuadreTurno,
@@ -345,6 +347,13 @@ export function hojaDia(
       }),
       null,
       num(resumen?.deposito ?? 0, { fontWeight: "bold" }),
+      txt(resumen?.depositoNumero ? `# ${resumen.depositoNumero}` : ""),
+      txt(
+        resumen?.depositoRegistrado
+          ? `REGISTRADO ${resumen.depositoRegistrado}`
+          : "SIN REGISTRAR",
+        { color: resumen?.depositoRegistrado ? "#15803D" : ROJO },
+      ),
     ],
     [],
     [
@@ -354,6 +363,7 @@ export function hojaDia(
       enc("COUNT", { backgroundColor: LILA }),
       enc("VERIFY", { backgroundColor: LILA }),
       enc("NOTES", { backgroundColor: LILA }),
+      enc("REGISTRADA", { backgroundColor: LILA }),
     ],
     ...bolsasDelDia(companias, turnos, resumen).map(
       (b): Row => [
@@ -363,8 +373,13 @@ export function hojaDia(
         txt(b.contadoPor.toUpperCase(), { align: "center" }),
         txt(b.verificado ? "OK" : "", { align: "center" }),
         txt(b.notas),
+        txt(b.registrada ? b.registrada : "SIN REGISTRAR", {
+          color: b.registrada ? "#15803D" : ROJO,
+        }),
       ],
     ),
+    [],
+    ...filasComprobacion(comprobarBolsas(companias, turnos, resumen)),
   ];
 
   return {
@@ -377,9 +392,29 @@ export function hojaDia(
       { width: 14 },
       { width: 18 },
       { width: 24 },
+      { width: 16 },
     ],
     stickyRowsCount: 2,
   };
+}
+
+function filasComprobacion(c: ReturnType<typeof comprobarBolsas>): Row[] {
+  const etq = (t: string, extra = {}) => txt(t, { fontWeight: "bold", columnSpan: 3, ...extra });
+  const fila = (t: string, v: number, extra = {}): Row => [etq(t, extra), null, null, num(v, { fontWeight: "bold", ...extra })];
+  const color = (d: number) => ({ color: Math.abs(d) < 0.005 ? "#15803D" : ROJO });
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  return [
+    [enc("COMPROBACION DE BOLSAS", { backgroundColor: LILA, columnSpan: 4 }), null, null, null],
+    fila("EFECTIVO CONTADO DEL DIA", c.efectivo),
+    fila("TOTAL BOLSAS", c.totalBolsas),
+    fila("QUEDA DESPUES DE LAS BOLSAS", c.queda),
+    fila("DEBERIA QUEDAR (GANANCIA)", c.deberia),
+    fila(Math.abs(c.diferencia) < 0.005 ? "DIFERENCIA (CUADRA)" : "DIFERENCIA", c.diferencia, color(c.diferencia)),
+    ...(c.contado !== undefined
+      ? [fila("EFECTIVO QUE QUEDO (CONTADO)", c.contado), fila("DIFERENCIA AL CONTAR", c.diferenciaContado ?? 0, color(c.diferenciaContado ?? 0))]
+      : []),
+    ...explicarDiferencia(c, usd).map((f): Row => [txt(f, { columnSpan: 6, color: ROJO }), null, null, null, null, null]),
+  ];
 }
 
 /** Las dos pestañas del cierre de un día. */

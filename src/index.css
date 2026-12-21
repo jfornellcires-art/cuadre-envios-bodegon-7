@@ -171,3 +171,22 @@ button.bolsa-calc {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Comprobación de las bolsas (DIA) */
+.comprobacion { margin-top: 20px; }
+.comprobacion-tabla { max-width: 620px; margin-bottom: 8px; }
+.comprobacion-tabla td:first-child { width: 70%; }
+.comprobacion .detalle { display: block; font-size: 0.8rem; }
+.comprobacion tr.cuadra td { color: var(--verde); font-weight: 600; background: #ecfdf3; }
+.comprobacion tr.no-cuadra td { color: var(--rojo); font-weight: 600; background: #fef3f2; }
+.comprobacion .explica { margin: 4px 0 8px; color: var(--rojo); }
+
+/* Registro de bolsas y depósito */
+.grid tr.registrada td { background: #ecfdf3; }
+.registro { white-space: nowrap; font-size: 0.85rem; }
+.registro .link { margin-left: 6px; }
+.resultado .deposito { display: flex; gap: 6px; }
+.resultado .deposito .recibo { width: 110px; }
+.resultado div.registrado { border-color: var(--verde); background: #ecfdf3; }
+.resultado dd.registro { font-size: 0.85rem; font-weight: 400; display: flex; align-items: center; gap: 6px; }
+.grid.bolsas input:not([type='checkbox']):not(.num) { width: 100%; min-width: 80px; max-width: 160px; }

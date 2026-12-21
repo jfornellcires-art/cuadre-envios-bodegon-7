@@ -119,6 +119,92 @@ export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resum
   return filas
 }
 
+export interface ComprobacionBolsas {
+  /** Hay turnos abiertos: la comprobación no es final. */
+  incompleta: boolean
+  /** Efectivo contado por las operadoras en todos los turnos cerrados del día. */
+  efectivo: number
+  totalBolsas: number
+  /** efectivo − total bolsas. */
+  queda: number
+  /** PROFIT de DIA (envíos + otros) = IN − OUT. */
+  ganancia: number
+  entregas: number
+  cancelados: number
+  /** Lo que debería quedar = ganancia (IN − OUT), decisión del usuario 20-dic. */
+  deberia: number
+  /** queda − deberia. */
+  diferencia: number
+  /** Parte de la diferencia que viene de los sobrantes (+) / faltantes (−) de los turnos. */
+  porTurnos: number
+  /** Parte que viene de bolsas con cash distinto de OUT − débitos (cambiadas a mano). */
+  porBolsas: number
+  /** Lo que no explican los turnos ni las bolsas. */
+  resto: number
+  /** Efectivo que quedó contado a mano (si se escribió) y su diferencia contra "queda". */
+  contado?: number
+  diferenciaContado?: number
+}
+
+/**
+ * Comprueba las bolsas contra la ganancia del día.
+ * Efectivo del día = IN − débitos − entregas − cancelados ± sobrantes de turnos.
+ * Bolsas = OUT − débitos. Lo que queda = IN − OUT − entregas − cancelados ± sobrantes.
+ * Lo que debería quedar = ganancia (IN − OUT); las entregas y cancelados se explican como parte de la diferencia.
+ */
+export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
+  const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
+  const cs = cerrados.map(cuadreTurno)
+  const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
+  const efectivo = suma((c) => c.cash)
+  const entregas = suma((c) => c.totalEntregas)
+  const cancelados = suma((c) => c.totalCancelados)
+  const porTurnos = suma((c) => c.diferencia)
+  const bolsas = bolsasDelDia(companias, cerrados, resumen)
+  const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
+  const ganancia = totalesDia(filasDia(companias, cerrados, resumen)).profit
+  const queda = r2(efectivo - totalBolsas)
+  const deberia = ganancia
+  const diferencia = r2(queda - deberia)
+  const calculadas = r2(companias.reduce((a, c) => a + cashBolsaCalculado(c.id, cerrados, resumen), 0))
+  const porBolsas = r2(calculadas - totalBolsas)
+  const resto = r2(diferencia - porTurnos - porBolsas + entregas + cancelados)
+  const contado = resumen?.quedaContado
+  return {
+    incompleta: cerrados.length < turnosDelDia.length,
+    efectivo,
+    totalBolsas,
+    queda,
+    ganancia,
+    entregas,
+    cancelados,
+    deberia,
+    diferencia,
+    porTurnos,
+    porBolsas,
+    resto,
+    ...(contado ? { contado, diferenciaContado: r2(contado - queda) } : {}),
+  }
+}
+
+/** Frases cortas que explican de dónde sale la diferencia. */
+export function explicarDiferencia(c: ComprobacionBolsas, usd: (n: number) => string): string[] {
+  if (Math.abs(c.diferencia) < 0.005) return []
+  const fr: string[] = []
+  if (c.entregas || c.cancelados) {
+    const partes = [c.entregas ? `entregas ${usd(c.entregas)}` : '', c.cancelados ? `cancelados ${usd(c.cancelados)}` : ''].filter(Boolean)
+    fr.push(`Salieron de la caja ${partes.join(' y ')} (${usd(r2(c.entregas + c.cancelados))}).`)
+  }
+  if (Math.abs(c.porTurnos) >= 0.005)
+    fr.push(`Los turnos cerraron con ${c.porTurnos > 0 ? 'sobrante' : 'faltante'} de ${usd(Math.abs(c.porTurnos))}.`)
+  if (Math.abs(c.porBolsas) >= 0.005)
+    fr.push(
+      `Las bolsas llevan ${usd(Math.abs(c.porBolsas))} ${c.porBolsas > 0 ? 'menos' : 'más'} de lo calculado (OUT − débitos); revise el cash escrito a mano.`,
+    )
+  if (Math.abs(c.resto) >= 0.005) fr.push(`Hay ${usd(Math.abs(c.resto))} que no se explican; revise el OUT y los débitos.`)
+  return fr
+}
+
 export function totalesDia(filas: FilaDia[]) {
   const suma = (k: 'in' | 'out' | 'profit') => r2(filas.reduce((a, f) => a + f[k], 0))
   return { in: suma('in'), out: suma('out'), profit: suma('profit') }

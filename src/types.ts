@@ -53,6 +53,8 @@ export interface Bolsa {
   contadoPor: string
   verificado: boolean
   notas: string
+  /** Hora en que se registró la bolsa (queda fija). Vacío = sin registrar. */
+  registrada?: string
 }
 
 /** Datos que la encargada completa para el resumen del día. */
@@ -61,6 +63,12 @@ export interface ResumenDia {
   out: Record<string, number>
   deposito: number
   bolsas: Bolsa[]
+  /** Efectivo que quedó al terminar las bolsas, contado a mano (opcional, para la comprobación). */
+  quedaContado?: number
+  /** # de recibo del depósito al Bodegón. */
+  depositoNumero?: string
+  /** Hora en que se registró el depósito (queda fijo). */
+  depositoRegistrado?: string
 }
 
 export interface Datos {
