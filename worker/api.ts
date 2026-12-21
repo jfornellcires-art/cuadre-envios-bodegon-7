@@ -167,7 +167,7 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   const metodo = request.method
   const cuerpo = async <T>() => (await request.json()) as T
 
-  // --- Autorización del equipo (PC o celular) ---
+  // --- Autorización del equipo (PC) ---
   const equipo = await equipoDe(request, db)
 
   if (metodo === 'GET' && ruta === 'equipo') return json({ autorizado: !!equipo, nombre: equipo?.nombre ?? null })
@@ -320,6 +320,14 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
       .prepare('SELECT id, nombre, creado, ultimo FROM equipos ORDER BY creado')
       .all<{ id: string; nombre: string; creado: number; ultimo: number }>()
     return json({ equipos: results.map((e) => ({ ...e, esEste: e.id === equipo.id })) })
+  }
+
+  if (metodo === 'PUT' && partes[0] === 'equipos' && partes[1]) {
+    const { nombre } = await cuerpo<{ nombre?: string }>()
+    const nom = typeof nombre === 'string' ? nombre.trim().slice(0, 60) : ''
+    if (!nom) return error(400, 'Escriba un nombre para el equipo.')
+    await db.prepare('UPDATE equipos SET nombre = ?1 WHERE id = ?2').bind(nom, partes[1]).run()
+    return json({ ok: true })
   }
 
   if (metodo === 'DELETE' && partes[0] === 'equipos' && partes[1]) {

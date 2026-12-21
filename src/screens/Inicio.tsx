@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { cuadreTurno, estadoCuadre, ETIQUETA_ESTADO } from '../calc'
 import { hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
+import { HORAS_EQUIPO_NUEVO, listarEquipos, type EquipoInfo } from '../store'
 import type { Seccion } from '../Menu'
 
 interface Props {
@@ -11,6 +13,14 @@ interface Props {
 /** Panel de la encargada: cómo va el día de hoy, de un vistazo. */
 export function Inicio({ datos, ir }: Props) {
   const fecha = hoy()
+  // Equipos autorizados hace poco, para que la encargada se entere.
+  const [nuevos, setNuevos] = useState<EquipoInfo[]>([])
+  useEffect(() => {
+    const desde = Date.now() - HORAS_EQUIPO_NUEVO * 60 * 60 * 1000
+    listarEquipos()
+      .then((r) => setNuevos(r.equipos.filter((e) => e.creado >= desde)))
+      .catch(() => setNuevos([]))
+  }, [])
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
   const cuadres = turnos.map((t) => ({ t, c: cuadreTurno(t) }))
@@ -31,6 +41,17 @@ export function Inicio({ datos, ir }: Props) {
 
   return (
     <>
+      {nuevos.map((e) => (
+        <div key={e.id} className="aviso-equipo">
+          <span>
+            🔔 Equipo nuevo autorizado: <strong>{e.nombre}</strong>
+            {e.esEste && ' (este equipo)'} el{' '}
+            {new Date(e.creado).toLocaleString('es-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}
+            {' '}Si no lo reconoce, quítelo.
+          </span>
+          <button onClick={() => ir('config/equipos')}>Ver equipos</button>
+        </div>
+      ))}
       <div className="tarjetas">
         <button className="tarjeta" onClick={() => ir('turnos/abiertos')}>
           <span>Turnos abiertos</span>
