@@ -1,4 +1,4 @@
-import type { Compania, LineaTurno, ResumenDia, Turno } from './types'
+import type { Bolsa, Compania, LineaTurno, ResumenDia, Turno } from './types'
 import { r2 } from './money'
 
 export const LINEA_VACIA: LineaTurno = { recibos: 0, debitos: 0, cancelados: 0, entregas: 0 }
@@ -82,6 +82,21 @@ export function filasDia(
     const out = resumen?.out[compania.id] ?? 0
     return { compania, in: r2(entrada), out: r2(out), profit: r2(entrada - out) }
   })
+}
+
+/** Cash calculado de la bolsa de una compañía: OUT del día − débitos de todos los turnos del día. */
+export function cashBolsaCalculado(companiaId: string, turnosDelDia: Turno[], resumen: ResumenDia | undefined): number {
+  const out = resumen?.out[companiaId] ?? 0
+  const debitos = turnosDelDia.reduce((a, t) => a + (linea(t, companiaId).debitos || 0), 0)
+  return r2(out - debitos)
+}
+
+/** ¿El cash de la bolsa se escribió a mano? Las bolsas viejas (sin la marca) con monto cuentan como escritas a mano. */
+export const bolsaManual = (b: Bolsa) => b.cashManual ?? b.cash !== 0
+
+/** Cash que se muestra y se exporta para una bolsa. */
+export function cashBolsa(b: Bolsa, turnosDelDia: Turno[], resumen: ResumenDia | undefined): number {
+  return bolsaManual(b) ? b.cash : cashBolsaCalculado(b.companiaId, turnosDelDia, resumen)
 }
 
 export function totalesDia(filas: FilaDia[]) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
@@ -357,7 +357,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas'],
       ...resumen.bolsas.map((b) => [
         datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? '',
-        b.cash,
+        cashBolsa(b, turnos, resumen),
         b.numero,
         b.contadoPor,
         b.verificado ? 'Sí' : 'No',
@@ -387,6 +387,9 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       </dl>
 
       <h3>Bolsas de efectivo</h3>
+      <p className="hint no-print">
+        El cash de cada bolsa sale solo: OUT de la compañía − débitos del día. Si lo cambia a mano, se queda lo que escribió.
+      </p>
       <table className="grid reporte">
         <thead>
           <tr>
@@ -412,7 +415,25 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
                 </select>
               </td>
               <td>
-                <MoneyInput value={b.cash} onChange={(v) => cambiarBolsa(b.id, { cash: v })} />
+                <MoneyInput
+                  label={`Cash bolsa ${datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? ''}`}
+                  value={cashBolsa(b, turnos, resumen)}
+                  onChange={(v) => cambiarBolsa(b.id, { cash: v, cashManual: true })}
+                />
+                {(() => {
+                  const calc = cashBolsaCalculado(b.companiaId, turnos, resumen)
+                  if (!bolsaManual(b)) return <small className="muted bolsa-calc">OUT − débitos</small>
+                  if (b.cash === calc) return null
+                  return (
+                    <button
+                      className="link bolsa-calc no-print"
+                      title="Volver a usar OUT − débitos de la compañía"
+                      onClick={() => cambiarBolsa(b.id, { cash: 0, cashManual: false })}
+                    >
+                      Usar calculado {usd(calc)}
+                    </button>
+                  )
+                })()}
               </td>
               <td>
                 <input value={b.numero} onChange={(e) => cambiarBolsa(b.id, { numero: e.target.value })} />
@@ -442,7 +463,16 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
           onClick={() =>
             setBolsas([
               ...resumen.bolsas,
-              { id: nuevoId(), companiaId: companias[0]?.id ?? '', cash: 0, numero: '', contadoPor: '', verificado: false, notas: '' },
+              {
+                id: nuevoId(),
+                // La primera compañía con OUT que aún no tiene bolsa; si no hay, la primera.
+                companiaId:
+                  companias.find((c) => resumen.out[c.id] && !resumen.bolsas.some((x) => x.companiaId === c.id))?.id ??
+                  companias[0]?.id ??
+                  '',
+                cash: 0,
+                cashManual: false,
+                numero: '', contadoPor: '', verificado: false, notas: '' },
             ])
           }
         >

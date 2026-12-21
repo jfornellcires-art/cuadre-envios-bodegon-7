@@ -45,7 +45,10 @@ export interface Turno {
 export interface Bolsa {
   id: string
   companiaId: string
+  /** Cash de la bolsa. Si cashManual no es true, la app usa OUT − débitos de la compañía ese día. */
   cash: number
+  /** true = el cash se escribió a mano; false = se calcula (OUT − débitos). */
+  cashManual?: boolean
   numero: string
   contadoPor: string
   verificado: boolean

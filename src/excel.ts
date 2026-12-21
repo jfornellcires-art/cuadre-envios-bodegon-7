@@ -1,6 +1,7 @@
 import type { CellObject, Row, Sheet } from "write-excel-file/browser";
 import {
   LINEA_VACIA,
+  cashBolsa,
   columnasCuadre,
   companiasVisibles,
   cuadreTurno,
@@ -356,7 +357,7 @@ export function hojaDia(
     ...(resumen?.bolsas ?? []).map(
       (b): Row => [
         txt(nombre(b.companiaId), { fontWeight: "bold" }),
-        num(b.cash),
+        num(cashBolsa(b, turnos, resumen)),
         txt(b.numero),
         txt(b.contadoPor.toUpperCase(), { align: "center" }),
         txt(b.verificado ? "OK" : "", { align: "center" }),

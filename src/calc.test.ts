@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
-import type { Turno } from './types'
+import type { Bolsa, ResumenDia, Turno } from './types'
 
 const turno = (over: Partial<Turno> = {}): Turno => ({
   id: 't1',
@@ -178,5 +178,24 @@ describe('columnasCuadre', () => {
     expect(cols.map((c) => c.nombre)).toEqual(['Maria', 'Yanet T1', 'Yanet T2'])
     expect(cols[1].horario).toBe('08:00 a. m. – 01:00 p. m.')
     expect(cols[0].horario).toBe('09:00 a. m. – abierto')
+  })
+})
+
+describe('cash de bolsas', () => {
+  const turnoDeb = (debitos: number): Turno => ({
+    id: 't' + debitos, operadoraId: 'o', fecha: '2026-12-20', apertura: '', fondoInicial: 0, efectivoContado: 0,
+    estado: 'cerrado', notas: '', lineas: { intermex: { recibos: 3000, debitos, cancelados: 0 } },
+  })
+  const resumen: ResumenDia = { fecha: '2026-12-20', out: { intermex: 2500 }, deposito: 0, bolsas: [] }
+  const bolsa = (x: Partial<Bolsa>): Bolsa => ({ id: 'b', companiaId: 'intermex', cash: 0, numero: '', contadoPor: '', verificado: false, notas: '', ...x })
+
+  it('calcula OUT − débitos de todos los turnos', () => {
+    expect(cashBolsaCalculado('intermex', [turnoDeb(300), turnoDeb(200)], resumen)).toBe(2000)
+    expect(cashBolsa(bolsa({ cashManual: false }), [turnoDeb(300), turnoDeb(200)], resumen)).toBe(2000)
+  })
+  it('respeta el cash escrito a mano y las bolsas viejas con monto', () => {
+    expect(cashBolsa(bolsa({ cash: 1999, cashManual: true }), [turnoDeb(300)], resumen)).toBe(1999)
+    expect(cashBolsa(bolsa({ cash: 1713.55 }), [turnoDeb(300)], resumen)).toBe(1713.55)
+    expect(cashBolsa(bolsa({}), [turnoDeb(300)], resumen)).toBe(2200)
   })
 })
