@@ -160,14 +160,17 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       </table>
 
       <div className="cierre">
-        <label>
-          Fondo inicial de caja (solo dato, no entra en el cuadre)
-          <MoneyInput
-            value={turno.fondoInicial}
-            disabled={!editable}
-            onChange={(v) => cambiarTurno({ fondoInicial: v })}
-          />
-        </label>
+        {esAdmin && editable ? (
+          <label>
+            Fondo inicial (de la apertura; la encargada puede corregirlo)
+            <MoneyInput value={turno.fondoInicial} onChange={(v) => cambiarTurno({ fondoInicial: v })} />
+          </label>
+        ) : (
+          <div className="fondo-fijo">
+            <span>Fondo inicial (de la apertura)</span>
+            <strong>{usd(turno.fondoInicial || 0)}</strong>
+          </div>
+        )}
         <label>
           Efectivo contado al cierre (sin el fondo)
           <MoneyInput

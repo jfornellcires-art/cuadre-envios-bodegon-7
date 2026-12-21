@@ -193,3 +193,5 @@ button.bolsa-calc {
 .resultado div.registrado { border-color: var(--verde); background: #ecfdf3; }
 .resultado dd.registro { font-size: 0.85rem; font-weight: 400; display: flex; align-items: center; gap: 6px; }
 .grid.bolsas input:not([type='checkbox']):not(.num) { width: 100%; min-width: 80px; max-width: 160px; }
+.fondo-fijo { display: grid; gap: 4px; font-size: 0.9rem; }
+.fondo-fijo strong { font-size: 1.1em; padding: 6px 0; }
