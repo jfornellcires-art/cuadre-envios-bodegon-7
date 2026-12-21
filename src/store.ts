@@ -15,7 +15,7 @@ const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
 const CLAVE_TOKEN_OP = 'cuadre-envios-bodegon-7:token-operadora'
 const CLAVE_OP_ID = 'cuadre-envios-bodegon-7:operadora-base'
 const REFRESCO_MS = 15_000
-/** Token que identifica este equipo (PC o celular) como autorizado por la encargada. */
+/** Token que identifica este equipo (PC) como autorizado por la encargada. */
 const CLAVE_EQUIPO = 'cuadre-envios-bodegon-7:equipo'
 /** Evento que avisa que el servidor ya no reconoce este equipo. */
 export const EVENTO_EQUIPO_NO = 'cuadre:equipo-no-autorizado'
@@ -68,7 +68,12 @@ export interface EquipoInfo {
   ultimo: number
   esEste: boolean
 }
+/** Días sin usar a partir de los cuales un equipo se marca como "sin uso". */
+export const DIAS_SIN_USO = 30
+/** Horas durante las que un equipo recién autorizado se avisa en el Panel de hoy. */
+export const HORAS_EQUIPO_NUEVO = 24
 export const listarEquipos = () => api<{ equipos: EquipoInfo[] }>('equipos')
+export const renombrarEquipo = (id: string, nombre: string) => api(`equipos/${id}`, 'PUT', { nombre })
 export const quitarEquipo = (id: string) => api(`equipos/${id}`, 'DELETE')
 export const generarCodigoEquipo = () => api<{ codigo: string; expira: number }>('equipos/codigo', 'POST')
 

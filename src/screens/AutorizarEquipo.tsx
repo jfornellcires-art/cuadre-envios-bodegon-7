@@ -5,7 +5,7 @@ interface Props {
   onListo: () => void
 }
 
-/** Pantalla para un equipo (PC o celular) que todavía no está autorizado. */
+/** Pantalla para un equipo (PC) que todavía no está autorizado. */
 export function AutorizarEquipo({ onListo }: Props) {
   const [nombre, setNombre] = useState('')
   const [modo, setModo] = useState<'pin' | 'codigo'>('pin')
@@ -37,7 +37,7 @@ export function AutorizarEquipo({ onListo }: Props) {
       </p>
       <label>
         Nombre de este equipo
-        <input value={nombre} placeholder="Ej. PC caja 1, celular de Yanet" onChange={(e) => setNombre(e.target.value)} />
+        <input value={nombre} placeholder="Ej. PC caja 1, PC oficina" onChange={(e) => setNombre(e.target.value)} />
       </label>
       <div className="tabs">
         <button type="button" className={modo === 'pin' ? 'on' : ''} onClick={() => { setModo('pin'); setClave('') }}>

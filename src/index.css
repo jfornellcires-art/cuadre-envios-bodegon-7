@@ -141,3 +141,13 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .aviso.bloqueo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .aviso.bloqueo p { margin: 0; }
 th small.horario { display: block; font-weight: normal; font-size: 0.75em; opacity: 0.8; }
+
+/* Equipos autorizados */
+.grid tr.sin-uso td { color: #8a8f98; background: #f3f3f3; }
+.etiqueta-sin-uso { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #e4e4e4; color: #555; font-size: 0.8rem; }
+.renombrar { display: flex; gap: 6px; flex-wrap: wrap; }
+.renombrar input { flex: 1; min-width: 140px; }
+.acciones-fila { white-space: nowrap; }
+.acciones-fila button + button { margin-left: 6px; }
+.aviso-equipo { background: #fff6d6; border: 1px solid var(--marca-dorado); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.aviso-equipo span { flex: 1; }
