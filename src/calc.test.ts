@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Turno } from './types'
 
@@ -160,5 +160,23 @@ describe('revisarCierre', () => {
     const r = revisarCierre(t, COMPANIAS_INICIALES)
     expect(r.errores).toEqual([])
     expect(r.avisos.some((a) => a.startsWith('Faltante de 55.00'))).toBe(true)
+  })
+})
+
+describe('columnasCuadre', () => {
+  const base = { fecha: '2026-12-20', fondoInicial: 0, efectivoContado: 0, estado: 'cerrado' as const, notas: '', lineas: {} }
+  const ops = [
+    { id: 'y', nombre: 'Yanet' },
+    { id: 'm', nombre: 'Maria' },
+  ]
+  it('una columna por turno; T1/T2 solo si la operadora hizo más de uno', () => {
+    const cols = columnasCuadre(ops, [
+      { ...base, id: 'mjb00002aaa', operadoraId: 'y', apertura: '02:00 p. m.', cierre: '08:00 p. m.' },
+      { ...base, id: 'mjb00001aaa', operadoraId: 'y', apertura: '08:00 a. m.', cierre: '01:00 p. m.' },
+      { ...base, id: 'mjb00003aaa', operadoraId: 'm', apertura: '09:00 a. m.' },
+    ])
+    expect(cols.map((c) => c.nombre)).toEqual(['Maria', 'Yanet T1', 'Yanet T2'])
+    expect(cols[1].horario).toBe('08:00 a. m. – 01:00 p. m.')
+    expect(cols[0].horario).toBe('09:00 a. m. – abierto')
   })
 })

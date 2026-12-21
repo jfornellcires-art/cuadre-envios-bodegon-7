@@ -134,3 +134,10 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 @media print {
   .app > header { display: none; }
 }
+
+/* Cuadre diario: lista de turnos del día y bloqueo si hay abiertos */
+.turnos-dia { margin-bottom: 12px; }
+.turnos-dia tr.abierto td { background: #fff4d6; }
+.aviso.bloqueo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.aviso.bloqueo p { margin: 0; }
+th small.horario { display: block; font-weight: normal; font-size: 0.75em; opacity: 0.8; }
