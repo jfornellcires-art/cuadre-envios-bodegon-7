@@ -65,4 +65,19 @@ describe('Excel del cierre', () => {
     expect(filas.find((f) => f[0] === 'INTERMEX')?.slice(0, 5)).toEqual(['INTERMEX', 2907, 2850, 57, null])
     expect(filas.find((f) => f[0] === 'DEPOSITO')?.[2]).toBe(1114.69)
   })
+
+  it('pone en DIA el registro de bolsas y depósito y la comprobación', () => {
+    const r = datosEjemplo.resumenes['2026-12-19']
+    const d = {
+      ...datosEjemplo,
+      resumenes: {
+        '2026-12-19': { ...r, depositoNumero: 'R-55', depositoRegistrado: '09:10 p. m.', bolsas: [{ ...r.bolsas[0], registrada: '09:05 p. m.' }] },
+      },
+    }
+    const filas = filasDe(hojasCierre(d, '2026-12-19')[1])
+    expect(filas.find((f) => f[0] === 'DEPOSITO')?.slice(3)).toEqual(['# R-55', 'REGISTRADO 09:10 p. m.'])
+    expect(filas.find((f) => f[0] === 'INTERMEX' && f[2] === 'DC 11317330')?.[6]).toBe('09:05 p. m.')
+    expect(filas.some((f) => f[0] === 'COMPROBACION DE BOLSAS')).toBe(true)
+    expect(filas.some((f) => f[0] === 'QUEDA DESPUES DE LAS BOLSAS')).toBe(true)
+  })
 })
