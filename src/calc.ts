@@ -214,6 +214,36 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
   )
 }
 
+/** ¿La compañía tuvo algún monto (total, débito, cancelado o entrega) en estos turnos? */
+export function companiaConMovimiento(companiaId: string, turnos: Turno[]): boolean {
+  return turnos.some((t) => {
+    const l = t.lineas[companiaId]
+    return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
+  })
+}
+
+/** ¿El campo suma distinto de 0 en estos turnos? (para no mostrar filas en cero). */
+export function campoConMonto(companiaId: string, turnos: Turno[], campo: keyof LineaTurno): boolean {
+  return Math.abs(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0)) >= 0.005
+}
+
+/**
+ * Compañías y filas del Cuadre diario. Con todas = false (normal) quedan fuera las compañías
+ * sin ningún monto ese día y las filas de débitos/cancelados/entregas en cero.
+ */
+export function filasCuadreDiario(companias: Compania[], turnos: Turno[], todas = false) {
+  const visibles = companiasVisibles(companias, turnos)
+  const base = todas ? visibles : visibles.filter((c) => companiaConMovimiento(c.id, turnos))
+  return {
+    companias: base,
+    conDebitos: base.filter((c) => c.tieneDebitos && (todas || campoConMonto(c.id, turnos, 'debitos'))),
+    conCancelados: base.filter((c) => c.tieneCancelados && (todas || campoConMonto(c.id, turnos, 'cancelados'))),
+    // Entregas ya salían solo con monto.
+    conEntregas: base.filter((c) => campoConMonto(c.id, turnos, 'entregas')),
+    ocultas: visibles.length - base.length,
+  }
+}
+
 /** Límites para avisar de montos dudosos al cerrar un turno. */
 export const LIMITES = {
   /** Sobrante o faltante a partir del cual se pide confirmar. */
