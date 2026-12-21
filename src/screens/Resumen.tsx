@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
@@ -339,9 +339,18 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const ganancia = r2(tE.profit + tO.profit)
 
   const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
-  const setBolsas = (bolsas: Bolsa[]) => guardar({ bolsas })
-  const cambiarBolsa = (id: string, cambio: Partial<Bolsa>) =>
-    setBolsas(resumen.bolsas.map((b) => (b.id === id ? { ...b, ...cambio } : b)))
+  const bolsas = bolsasDelDia(companias, turnos, resumen)
+  const esGuardada = (b: Bolsa) => resumen.bolsas.some((x) => x.id === b.id)
+  const setBolsas = (lista: Bolsa[]) => guardar({ bolsas: lista })
+  // Al tocar una fila puesta sola, se guarda como bolsa nueva.
+  const cambiarBolsa = (id: string, cambio: Partial<Bolsa>) => {
+    if (resumen.bolsas.some((b) => b.id === id))
+      setBolsas(resumen.bolsas.map((b) => (b.id === id ? { ...b, ...cambio } : b)))
+    else {
+      const auto = bolsas.find((b) => b.id === id)
+      if (auto) setBolsas([...resumen.bolsas, { ...auto, id: nuevoId(), ...cambio }])
+    }
+  }
 
   const exportar = () => {
     const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit]
@@ -355,7 +364,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ['DEPÓSITO', '', '', resumen.deposito],
       [],
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas'],
-      ...resumen.bolsas.map((b) => [
+      ...bolsas.map((b) => [
         datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? '',
         cashBolsa(b, turnos, resumen),
         b.numero,
@@ -388,7 +397,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
 
       <h3>Bolsas de efectivo</h3>
       <p className="hint no-print">
-        El cash de cada bolsa sale solo: OUT de la compañía − débitos del día. Si lo cambia a mano, se queda lo que escribió.
+        Cada compañía con OUT sale sola con su bolsa. El cash es OUT de la compañía − débitos del día; si lo cambia a
+        mano, se queda lo que escribió. Use "Agregar bolsa" si una compañía lleva más de una bolsa.
       </p>
       <table className="grid reporte">
         <thead>
@@ -403,7 +413,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
           </tr>
         </thead>
         <tbody>
-          {resumen.bolsas.map((b) => (
+          {bolsas.map((b) => (
             <tr key={b.id}>
               <td>
                 <select value={b.companiaId} onChange={(e) => cambiarBolsa(b.id, { companiaId: e.target.value })}>
@@ -452,7 +462,9 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
                 <input value={b.notas} onChange={(e) => cambiarBolsa(b.id, { notas: e.target.value })} />
               </td>
               <td className="no-print">
-                <button onClick={() => setBolsas(resumen.bolsas.filter((x) => x.id !== b.id))}>Quitar</button>
+                {esGuardada(b) && (
+                  <button onClick={() => setBolsas(resumen.bolsas.filter((x) => x.id !== b.id))}>Quitar</button>
+                )}
               </td>
             </tr>
           ))}
@@ -465,11 +477,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
               ...resumen.bolsas,
               {
                 id: nuevoId(),
-                // La primera compañía con OUT que aún no tiene bolsa; si no hay, la primera.
-                companiaId:
-                  companias.find((c) => resumen.out[c.id] && !resumen.bolsas.some((x) => x.companiaId === c.id))?.id ??
-                  companias[0]?.id ??
-                  '',
+                // La primera compañía que aún no tiene fila; si todas tienen, la primera.
+                companiaId: companias.find((c) => !bolsas.some((x) => x.companiaId === c.id))?.id ?? companias[0]?.id ?? '',
                 cash: 0,
                 cashManual: false,
                 numero: '', contadoPor: '', verificado: false, notas: '' },

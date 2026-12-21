@@ -99,6 +99,26 @@ export function cashBolsa(b: Bolsa, turnosDelDia: Turno[], resumen: ResumenDia |
   return bolsaManual(b) ? b.cash : cashBolsaCalculado(b.companiaId, turnosDelDia, resumen)
 }
 
+/** id de la fila de bolsa que la app pone sola para una compañía (aún no guardada). */
+export const idBolsaAuto = (companiaId: string) => `auto-${companiaId}`
+
+/**
+ * Filas de la tabla de bolsas: las guardadas y, para cada compañía con cash calculado (OUT − débitos ≠ 0)
+ * que todavía no tiene bolsa, una fila puesta sola. Ordenadas como las compañías.
+ */
+export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): Bolsa[] {
+  const guardadas = resumen?.bolsas ?? []
+  const filas: Bolsa[] = []
+  for (const c of companias) {
+    const propias = guardadas.filter((b) => b.companiaId === c.id)
+    if (propias.length) filas.push(...propias)
+    else if (cashBolsaCalculado(c.id, turnosDelDia, resumen) !== 0)
+      filas.push({ id: idBolsaAuto(c.id), companiaId: c.id, cash: 0, cashManual: false, numero: '', contadoPor: '', verificado: false, notas: '' })
+  }
+  filas.push(...guardadas.filter((b) => !filas.includes(b)))
+  return filas
+}
+
 export function totalesDia(filas: FilaDia[]) {
   const suma = (k: 'in' | 'out' | 'profit') => r2(filas.reduce((a, f) => a + f[k], 0))
   return { in: suma('in'), out: suma('out'), profit: suma('profit') }

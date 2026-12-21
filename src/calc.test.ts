@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -197,5 +197,21 @@ describe('cash de bolsas', () => {
     expect(cashBolsa(bolsa({ cash: 1999, cashManual: true }), [turnoDeb(300)], resumen)).toBe(1999)
     expect(cashBolsa(bolsa({ cash: 1713.55 }), [turnoDeb(300)], resumen)).toBe(1713.55)
     expect(cashBolsa(bolsa({}), [turnoDeb(300)], resumen)).toBe(2200)
+  })
+})
+
+describe('filas de bolsas', () => {
+  const t: Turno = {
+    id: 't', operadoraId: 'o', fecha: '2026-12-20', apertura: '', fondoInicial: 0, efectivoContado: 0, estado: 'cerrado', notas: '',
+    lineas: { intermex: { recibos: 3000, debitos: 500, cancelados: 0 }, maxi: { recibos: 900, debitos: 0, cancelados: 0 } },
+  }
+  const cs = COMPANIAS_INICIALES
+  it('pone sola una fila por compañía con OUT, y respeta las guardadas', () => {
+    const guardada: Bolsa = { id: 'g', companiaId: 'maxi', cash: 870, cashManual: true, numero: 'M1', contadoPor: '', verificado: false, notas: '' }
+    const r: ResumenDia = { fecha: '2026-12-20', out: { intermex: 2900, maxi: 880 }, deposito: 0, bolsas: [guardada] }
+    const filas = bolsasDelDia(cs, [t], r)
+    expect(filas.map((b) => b.companiaId)).toEqual(['intermex', 'maxi'])
+    expect(cashBolsa(filas[0], [t], r)).toBe(2400)
+    expect(filas[1]).toBe(guardada)
   })
 })
