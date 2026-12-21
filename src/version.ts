@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export interface InfoVersion {
-  /** Cantidad de cambios publicados (0 si no se pudo contar). */
+  /** Número del PR publicado (0 si no se supo). */
   numero: number
   /** Momento de la construcción, ISO. */
   fecha: string
