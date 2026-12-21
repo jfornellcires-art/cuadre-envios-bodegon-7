@@ -122,7 +122,7 @@ export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resum
 export interface ComprobacionBolsas {
   /** Hay turnos abiertos: la comprobación no es final. */
   incompleta: boolean
-  /** Efectivo contado por las operadoras en todos los turnos cerrados del día. */
+  /** Efectivo del día de los turnos cerrados, sin rebajar entregas ni cancelados (contado + entregas + cancelados). */
   efectivo: number
   totalBolsas: number
   /** efectivo − total bolsas. */
@@ -131,10 +131,7 @@ export interface ComprobacionBolsas {
   ganancia: number
   entregas: number
   cancelados: number
-  /**
-   * Lo que debería quedar = ganancia (IN − OUT) − lo que salió de la caja por entregas y cancelados.
-   * El OUT de cada aplicación ya los trae descontados, así que no son error: no ponen la comprobación en rojo.
-   */
+  /** Lo que debería quedar = Ganancia Bodegón (IN − OUT) tal cual. Regla definitiva del usuario (20-dic). */
   deberia: number
   /** queda − deberia. */
   diferencia: number
@@ -144,21 +141,19 @@ export interface ComprobacionBolsas {
   porBolsas: number
   /** Lo que no explican los turnos ni las bolsas. */
   resto: number
-  /** Efectivo que quedó contado a mano (si se escribió) y su diferencia contra "queda". */
-  contado?: number
-  diferenciaContado?: number
 }
 
 /**
  * Comprueba las bolsas contra la ganancia del día.
- * Efectivo del día = IN − débitos − entregas − cancelados ± sobrantes de turnos.
- * Bolsas = OUT − débitos. Lo que queda = IN − OUT − entregas − cancelados ± sobrantes.
+ * El OUT de cada aplicación ya trae descontados entregas y cancelados, así que en esta comprobación
+ * no se rebajan en ningún lado: efectivo del día = contado + entregas + cancelados = IN − débitos ± sobrantes.
+ * Bolsas = OUT − débitos. Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
   const cs = cerrados.map(cuadreTurno)
   const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
-  const efectivo = suma((c) => c.cash)
+  const efectivo = suma((c) => c.cash + c.totalEntregas + c.totalCancelados)
   const entregas = suma((c) => c.totalEntregas)
   const cancelados = suma((c) => c.totalCancelados)
   const porTurnos = suma((c) => c.diferencia)
@@ -166,12 +161,11 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
   const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
   const ganancia = totalesDia(filasDia(companias, cerrados, resumen)).profit
   const queda = r2(efectivo - totalBolsas)
-  const deberia = r2(ganancia - entregas - cancelados)
+  const deberia = ganancia
   const diferencia = r2(queda - deberia)
   const calculadas = r2(companias.reduce((a, c) => a + cashBolsaCalculado(c.id, cerrados, resumen), 0))
   const porBolsas = r2(calculadas - totalBolsas)
   const resto = r2(diferencia - porTurnos - porBolsas)
-  const contado = resumen?.quedaContado
   return {
     incompleta: cerrados.length < turnosDelDia.length,
     efectivo,
@@ -185,7 +179,6 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
     porTurnos,
     porBolsas,
     resto,
-    ...(contado ? { contado, diferenciaContado: r2(contado - queda) } : {}),
   }
 }
 
