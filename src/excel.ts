@@ -405,14 +405,11 @@ function filasComprobacion(c: ReturnType<typeof comprobarBolsas>): Row[] {
   const usd = (n: number) => `$${n.toFixed(2)}`;
   return [
     [enc("COMPROBACION DE BOLSAS", { backgroundColor: LILA, columnSpan: 4 }), null, null, null],
-    fila("EFECTIVO CONTADO DEL DIA", c.efectivo),
+    fila("EFECTIVO DEL DIA", c.efectivo),
     fila("TOTAL BOLSAS", c.totalBolsas),
     fila("QUEDA DESPUES DE LAS BOLSAS", c.queda),
-    fila("DEBERIA QUEDAR (GANANCIA - ENTREGAS - CANCELADOS)", c.deberia),
+    fila("DEBERIA QUEDAR (GANANCIA BODEGON)", c.deberia),
     fila(Math.abs(c.diferencia) < 0.005 ? "DIFERENCIA (CUADRA)" : "DIFERENCIA", c.diferencia, color(c.diferencia)),
-    ...(c.contado !== undefined
-      ? [fila("EFECTIVO QUE QUEDO (CONTADO)", c.contado), fila("DIFERENCIA AL CONTAR", c.diferenciaContado ?? 0, color(c.diferenciaContado ?? 0))]
-      : []),
     ...explicarDiferencia(c, usd).map((f): Row => [txt(f, { columnSpan: 6, color: ROJO }), null, null, null, null, null]),
   ];
 }

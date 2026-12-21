@@ -377,14 +377,11 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ]),
       [],
       ['COMPROBACIÓN DE BOLSAS', ''],
-      ['Efectivo contado del día (turnos)', comp.efectivo],
+      ['Efectivo del día (turnos cerrados)', comp.efectivo],
       ['Total bolsas', comp.totalBolsas],
       ['Queda después de las bolsas', comp.queda],
-      ['Lo que debería quedar (ganancia − entregas − cancelados)', comp.deberia],
+      ['Lo que debería quedar (Ganancia Bodegón)', comp.deberia],
       ['Diferencia', comp.diferencia],
-      ...(comp.contado !== undefined
-        ? [['Efectivo que quedó (contado)', comp.contado], ['Diferencia al contar', comp.diferenciaContado ?? 0]]
-        : []),
       ...explicarDiferencia(comp, usd).map((f) => [f]),
     ])
   }
@@ -556,22 +553,14 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
         <button onClick={exportar}>Exportar CSV</button>
       </div>
 
-      <Comprobacion c={comp} quedaContado={resumen.quedaContado ?? 0} setQuedaContado={(v) => guardar({ quedaContado: v })} />
+      <Comprobacion c={comp} />
     </>
   )
 }
 
 const claseDif = (d: number) => (Math.abs(d) < 0.005 ? 'cuadra' : 'no-cuadra')
 
-function Comprobacion({
-  c,
-  quedaContado,
-  setQuedaContado,
-}: {
-  c: ComprobacionBolsas
-  quedaContado: number
-  setQuedaContado: (v: number) => void
-}) {
+function Comprobacion({ c }: { c: ComprobacionBolsas }) {
   const frases = explicarDiferencia(c, usd)
   return (
     <section className="comprobacion">
@@ -582,7 +571,7 @@ function Comprobacion({
       <table className="grid reporte comprobacion-tabla">
         <tbody>
           <tr>
-            <td>Efectivo contado del día (todos los turnos cerrados)</td>
+            <td>Efectivo del día (todos los turnos cerrados)</td>
             <td className="num">{usd(c.efectivo)}</td>
           </tr>
           <tr>
@@ -596,12 +585,7 @@ function Comprobacion({
           <tr>
             <td>
               Lo que debería quedar
-              <small className="muted detalle">
-                Ganancia {usd(c.ganancia)}
-                {c.entregas || c.cancelados
-                  ? ` − lo que salió de la caja por entregas y cancelados ${usd(r2(c.entregas + c.cancelados))}`
-                  : ''}
-              </small>
+              <small className="muted detalle">Ganancia Bodegón (IN − OUT)</small>
             </td>
             <td className="num">{usd(c.deberia)}</td>
           </tr>
@@ -620,30 +604,6 @@ function Comprobacion({
           ))}
         </ul>
       )}
-
-      <table className="grid reporte comprobacion-tabla">
-        <tbody>
-          <tr>
-            <td>
-              Efectivo que quedó al terminar las bolsas (cuéntelo)
-              <small className="muted detalle">Opcional: para saber si se contó bien al hacer las bolsas.</small>
-            </td>
-            <td>
-              <MoneyInput label="Efectivo que quedó" value={quedaContado} onChange={setQuedaContado} />
-            </td>
-          </tr>
-          {c.diferenciaContado !== undefined && (
-            <tr className={`sub ${claseDif(c.diferenciaContado)}`}>
-              <td>Contado contra lo que queda</td>
-              <td className="num">
-                {Math.abs(c.diferenciaContado) < 0.005
-                  ? '✅ Cuadra'
-                  : `❌ ${c.diferenciaContado > 0 ? 'Sobran' : 'Faltan'} ${usd(Math.abs(c.diferenciaContado))}: alguna bolsa lleva ${c.diferenciaContado > 0 ? 'menos' : 'más'} de lo que dice`}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
     </section>
   )
 }

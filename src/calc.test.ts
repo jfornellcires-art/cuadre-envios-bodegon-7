@@ -230,12 +230,13 @@ describe('comprobación de bolsas', () => {
   const r: ResumenDia = { fecha: '2026-12-20', out: { intermex: 850 }, deposito: 0, bolsas: [] }
   const usd = (n: number) => n.toFixed(2)
 
-  it('con entregas y cancelados cuadra: no son error', () => {
+  it('con entregas y cancelados cuadra y lo que queda es la ganancia', () => {
     const c = comprobarBolsas(cs, [turno(740)], r)
+    expect(c.efectivo).toBe(820)
     expect(c.totalBolsas).toBe(650)
-    expect(c.queda).toBe(90)
+    expect(c.queda).toBe(170)
     expect(c.ganancia).toBe(170)
-    expect(c.deberia).toBe(90)
+    expect(c.deberia).toBe(170)
     expect(c.diferencia).toBe(0)
     expect(explicarDiferencia(c, usd)).toEqual([])
   })
@@ -250,12 +251,11 @@ describe('comprobación de bolsas', () => {
   })
   it('explica faltante del turno y bolsa cambiada a mano', () => {
     const b: Bolsa = { id: 'b', companiaId: 'intermex', cash: 640, cashManual: true, numero: '', contadoPor: '', verificado: false, notas: '' }
-    const c = comprobarBolsas(cs, [turno(735)], { ...r, bolsas: [b], quedaContado: 95 })
+    const c = comprobarBolsas(cs, [turno(735)], { ...r, bolsas: [b] })
     expect(c.porTurnos).toBe(-5)
     expect(c.porBolsas).toBe(10)
     expect(c.diferencia).toBe(5)
     expect(c.resto).toBe(0)
-    expect(c.diferenciaContado).toBe(0)
     expect(explicarDiferencia(c, usd)).toHaveLength(2)
   })
   it('marca incompleta si hay turnos abiertos', () => {
