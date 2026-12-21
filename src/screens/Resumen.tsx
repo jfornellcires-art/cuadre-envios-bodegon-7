@@ -380,7 +380,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ['Efectivo contado del día (turnos)', comp.efectivo],
       ['Total bolsas', comp.totalBolsas],
       ['Queda después de las bolsas', comp.queda],
-      ['Lo que debería quedar (ganancia IN − OUT)', comp.deberia],
+      ['Lo que debería quedar (ganancia − entregas − cancelados)', comp.deberia],
       ['Diferencia', comp.diferencia],
       ...(comp.contado !== undefined
         ? [['Efectivo que quedó (contado)', comp.contado], ['Diferencia al contar', comp.diferenciaContado ?? 0]]
@@ -596,7 +596,12 @@ function Comprobacion({
           <tr>
             <td>
               Lo que debería quedar
-              <small className="muted detalle">Ganancia Bodegón (IN − OUT)</small>
+              <small className="muted detalle">
+                Ganancia {usd(c.ganancia)}
+                {c.entregas || c.cancelados
+                  ? ` − lo que salió de la caja por entregas y cancelados ${usd(r2(c.entregas + c.cancelados))}`
+                  : ''}
+              </small>
             </td>
             <td className="num">{usd(c.deberia)}</td>
           </tr>

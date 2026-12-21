@@ -131,7 +131,10 @@ export interface ComprobacionBolsas {
   ganancia: number
   entregas: number
   cancelados: number
-  /** Lo que debería quedar = ganancia (IN − OUT), decisión del usuario 20-dic. */
+  /**
+   * Lo que debería quedar = ganancia (IN − OUT) − lo que salió de la caja por entregas y cancelados.
+   * El OUT de cada aplicación ya los trae descontados, así que no son error: no ponen la comprobación en rojo.
+   */
   deberia: number
   /** queda − deberia. */
   diferencia: number
@@ -150,7 +153,6 @@ export interface ComprobacionBolsas {
  * Comprueba las bolsas contra la ganancia del día.
  * Efectivo del día = IN − débitos − entregas − cancelados ± sobrantes de turnos.
  * Bolsas = OUT − débitos. Lo que queda = IN − OUT − entregas − cancelados ± sobrantes.
- * Lo que debería quedar = ganancia (IN − OUT); las entregas y cancelados se explican como parte de la diferencia.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
@@ -164,11 +166,11 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
   const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
   const ganancia = totalesDia(filasDia(companias, cerrados, resumen)).profit
   const queda = r2(efectivo - totalBolsas)
-  const deberia = ganancia
+  const deberia = r2(ganancia - entregas - cancelados)
   const diferencia = r2(queda - deberia)
   const calculadas = r2(companias.reduce((a, c) => a + cashBolsaCalculado(c.id, cerrados, resumen), 0))
   const porBolsas = r2(calculadas - totalBolsas)
-  const resto = r2(diferencia - porTurnos - porBolsas + entregas + cancelados)
+  const resto = r2(diferencia - porTurnos - porBolsas)
   const contado = resumen?.quedaContado
   return {
     incompleta: cerrados.length < turnosDelDia.length,
@@ -191,10 +193,6 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
 export function explicarDiferencia(c: ComprobacionBolsas, usd: (n: number) => string): string[] {
   if (Math.abs(c.diferencia) < 0.005) return []
   const fr: string[] = []
-  if (c.entregas || c.cancelados) {
-    const partes = [c.entregas ? `entregas ${usd(c.entregas)}` : '', c.cancelados ? `cancelados ${usd(c.cancelados)}` : ''].filter(Boolean)
-    fr.push(`Salieron de la caja ${partes.join(' y ')} (${usd(r2(c.entregas + c.cancelados))}).`)
-  }
   if (Math.abs(c.porTurnos) >= 0.005)
     fr.push(`Los turnos cerraron con ${c.porTurnos > 0 ? 'sobrante' : 'faltante'} de ${usd(Math.abs(c.porTurnos))}.`)
   if (Math.abs(c.porBolsas) >= 0.005)

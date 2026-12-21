@@ -408,7 +408,7 @@ function filasComprobacion(c: ReturnType<typeof comprobarBolsas>): Row[] {
     fila("EFECTIVO CONTADO DEL DIA", c.efectivo),
     fila("TOTAL BOLSAS", c.totalBolsas),
     fila("QUEDA DESPUES DE LAS BOLSAS", c.queda),
-    fila("DEBERIA QUEDAR (GANANCIA)", c.deberia),
+    fila("DEBERIA QUEDAR (GANANCIA - ENTREGAS - CANCELADOS)", c.deberia),
     fila(Math.abs(c.diferencia) < 0.005 ? "DIFERENCIA (CUADRA)" : "DIFERENCIA", c.diferencia, color(c.diferencia)),
     ...(c.contado !== undefined
       ? [fila("EFECTIVO QUE QUEDO (CONTADO)", c.contado), fila("DIFERENCIA AL CONTAR", c.diferenciaContado ?? 0, color(c.diferenciaContado ?? 0))]
