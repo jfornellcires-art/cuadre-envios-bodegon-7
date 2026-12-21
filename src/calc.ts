@@ -201,6 +201,12 @@ export function totalesDia(filas: FilaDia[]) {
   return { in: suma('in'), out: suma('out'), profit: suma('profit') }
 }
 
+/** Ganancia Bodegón del día = IN − OUT de todas las compañías visibles (igual que en DIA). */
+export function gananciaBodegon(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): number {
+  const filas = filasDia(companiasVisibles(companias, turnosDelDia, resumen), turnosDelDia, resumen)
+  return totalesDia(filas).profit
+}
+
 /** Compañías a mostrar: las activas y las desactivadas que tienen montos en estos turnos. */
 export function companiasVisibles(companias: Compania[], turnos: Turno[], resumen?: ResumenDia): Compania[] {
   return companias.filter(

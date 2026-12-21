@@ -95,6 +95,9 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .tarjeta:hover { background: #fffdf7; }
 .tarjeta span { font-size: 0.85rem; color: #667085; }
 .tarjeta strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.tarjeta small { color: #667085; }
+.tarjeta.deposito.registrado { border-left-color: var(--verde); background: #ecfdf3; }
+.tarjeta.deposito.pendiente small { color: var(--marca-rojo); font-weight: 600; }
 @media (max-width: 800px) {
   .cuerpo { grid-template-columns: 1fr; }
   .hamburguesa { display: inline-block; }
