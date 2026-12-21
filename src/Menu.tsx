@@ -1,3 +1,5 @@
+import { VERSION_ACTUAL, fechaVersion, nombreVersion, useHayVersionNueva } from './version'
+
 export type Seccion =
   | 'inicio'
   | 'turno/mio'
@@ -123,7 +125,27 @@ export function Menu({ vista, encargadaAbierta, actual, abierto, onIr, onCerrar 
             ))}
           </div>
         ))}
+        <PieVersion />
       </nav>
     </>
+  )
+}
+
+/** Abajo del menú: qué versión tiene cargada este equipo y aviso si ya hay una más nueva. */
+function PieVersion() {
+  const nueva = useHayVersionNueva()
+  const v = VERSION_ACTUAL
+  return (
+    <div className="pie-version" title={v.commit ? `Código ${v.commit}` : undefined}>
+      <div className="pv-nombre">{nombreVersion(v)}</div>
+      <div className="pv-fecha">Publicada {fechaVersion(v.fecha)}</div>
+      {nueva ? (
+        <button className="pv-actualizar" onClick={() => location.reload()}>
+          ⟳ Hay una versión nueva. Actualizar
+        </button>
+      ) : (
+        <div className="pv-ok">✓ Al día</div>
+      )}
+    </div>
   )
 }
