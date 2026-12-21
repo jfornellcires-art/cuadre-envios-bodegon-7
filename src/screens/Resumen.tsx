@@ -347,7 +347,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const otros = filas.filter((f) => f.compania.tipo === 'servicio')
   const tE = totalesDia(envios)
   const tO = totalesDia(otros)
-  const ganancia = r2(tE.profit + tO.profit)
+  const ganancia = r2(tE.profit + tO.profit) // = gananciaBodegon(), la misma del Panel de hoy
 
   const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
   const bolsas = bolsasDelDia(companias, turnos, resumen)

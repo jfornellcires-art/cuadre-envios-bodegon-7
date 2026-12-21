@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -281,5 +281,13 @@ describe('filasCuadreDiario', () => {
     expect(f.companias.length).toBe(COMPANIAS_INICIALES.length)
     expect(f.conDebitos.length).toBe(COMPANIAS_INICIALES.filter((c) => c.tieneDebitos).length)
     expect(f.ocultas).toBe(0)
+  })
+})
+
+describe('gananciaBodegon (Panel de hoy)', () => {
+  it('es IN − OUT del día, igual que en DIA', () => {
+    const t = turno({ fecha: '2026-12-21', lineas: { intermex: { recibos: 2907, debitos: 0, cancelados: 0 }, ria: { recibos: 1000, debitos: 0, cancelados: 0 } } })
+    const r: ResumenDia = { fecha: '2026-12-21', out: { intermex: 2850, ria: 950 }, deposito: 0, bolsas: [] }
+    expect(gananciaBodegon(COMPANIAS_INICIALES, [t], r)).toBe(107)
   })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cuadreTurno, estadoCuadre, ETIQUETA_ESTADO } from '../calc'
+import { cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
 import { hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
 import { HORAS_EQUIPO_NUEVO, listarEquipos, type EquipoInfo } from '../store'
@@ -27,6 +27,10 @@ export function Inicio({ datos, ir }: Props) {
   const recibos = r2(cuadres.reduce((a, x) => a + x.c.totalRecibos, 0))
   const diferencia = r2(cuadres.reduce((a, x) => a + x.c.diferencia, 0))
   const estado = estadoCuadre(diferencia)
+  // Depósito al Bodegón de hoy (se escribe y se registra en DIA).
+  const resumen = datos.resumenes[fecha]
+  const deposito = resumen?.deposito ?? 0
+  const ganancia = gananciaBodegon(datos.companias, turnos, resumen)
   const nombre = (id: string) => datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
   // Sobrante o faltante del día por operadora (suma de sus turnos de hoy).
   const porOperadora = [...new Set(turnos.map((t) => t.operadoraId))].map((id) => {
@@ -68,6 +72,27 @@ export function Inicio({ datos, ir }: Props) {
         <button className="tarjeta" onClick={() => ir('turnos/historial')}>
           <span>Turnos de hoy</span>
           <strong>{turnos.length}</strong>
+        </button>
+      </div>
+
+      <div className="tarjetas">
+        <button
+          className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : 'pendiente'}`}
+          onClick={() => ir('resumen/dia')}
+        >
+          <span>Depósito al Bodegón</span>
+          <strong>{deposito ? usd(deposito) : '—'}</strong>
+          <small>
+            {resumen?.depositoNumero ? `# ${resumen.depositoNumero} · ` : ''}
+            {resumen?.depositoRegistrado
+              ? `✅ Registrado ${resumen.depositoRegistrado}`
+              : 'Pendiente · registrarlo en DIA'}
+          </small>
+        </button>
+        <button className="tarjeta" onClick={() => ir('resumen/dia')}>
+          <span>Ganancia Bodegón (IN − OUT)</span>
+          <strong>{usd(ganancia)}</strong>
+          <small>Ver DIA</small>
         </button>
       </div>
 
