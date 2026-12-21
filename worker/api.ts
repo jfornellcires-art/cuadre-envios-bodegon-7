@@ -23,6 +23,8 @@ type Sesion = { rol: 'admin' } | { rol: 'operadora'; operadoraId: string }
 const DIAS_SESION = 30
 const MAX_FALLOS = 5
 const BLOQUEO_MS = 5 * 60 * 1000
+/** Autorizar una PC nueva con el PIN se hace desde internet: tras 5 fallos se bloquea 24 h (el código de 6 cifras sigue sirviendo). */
+const BLOQUEO_EQUIPO_MS = 24 * 60 * 60 * 1000
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -108,14 +110,14 @@ async function equipoDe(req: Request, db: D1Database): Promise<{ id: string; nom
 }
 
 /** Cuenta un intento fallido para `quien`; devuelve un error 429 si está bloqueado. */
-async function bloqueado(db: D1Database, quien: string) {
+async function bloqueado(db: D1Database, quien: string, ms = BLOQUEO_MS) {
   const intento = await db.prepare('SELECT fallos, desde FROM intentos WHERE quien = ?1').bind(quien).first<{ fallos: number; desde: number }>()
-  return !!intento && intento.fallos >= MAX_FALLOS && Date.now() - intento.desde < BLOQUEO_MS
+  return !!intento && intento.fallos >= MAX_FALLOS && Date.now() - intento.desde < ms
 }
-async function contarFallo(db: D1Database, quien: string) {
+async function contarFallo(db: D1Database, quien: string, ms = BLOQUEO_MS) {
   const ahora = Date.now()
   const intento = await db.prepare('SELECT fallos, desde FROM intentos WHERE quien = ?1').bind(quien).first<{ fallos: number; desde: number }>()
-  const reinicia = !intento || ahora - intento.desde >= BLOQUEO_MS
+  const reinicia = !intento || ahora - intento.desde >= ms
   await db
     .prepare('INSERT INTO intentos (quien, fallos, desde) VALUES (?1, 1, ?2) ON CONFLICT(quien) DO UPDATE SET fallos = ?3, desde = ?4')
     .bind(quien, ahora, reinicia ? 1 : intento!.fallos + 1, reinicia ? ahora : intento!.desde)
@@ -178,12 +180,13 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
     if (!nom) return error(400, 'Escriba un nombre para este equipo (ej. PC caja 1).')
     let ok = false
     if (typeof pin === 'string' && pin) {
-      // Mismo contador de intentos que el login de la encargada.
-      if (await bloqueado(db, 'admin')) return error(429, 'Demasiados intentos. Espere 5 minutos.')
+      // Contador propio y más estricto: esta puerta queda abierta a internet (sin Cloudflare Access).
+      if (await bloqueado(db, 'equipo-pin', BLOQUEO_EQUIPO_MS))
+        return error(429, 'Demasiados intentos con el PIN. Espere 24 horas o use un código desde una PC ya autorizada.')
       const cfg = await leerConfig(db)
       ok = (await hash(cfg.sal, pin)) === cfg.pinAdmin
-      if (!ok) await contarFallo(db, 'admin')
-      else await db.prepare('DELETE FROM intentos WHERE quien = ?1').bind('admin').run()
+      if (!ok) await contarFallo(db, 'equipo-pin', BLOQUEO_EQUIPO_MS)
+      else await db.prepare('DELETE FROM intentos WHERE quien = ?1').bind('equipo-pin').run()
     } else if (typeof codigo === 'string' && codigo) {
       if (await bloqueado(db, 'codigo-equipo')) return error(429, 'Demasiados intentos. Espere 5 minutos.')
       const h = await sha(codigo.trim())
