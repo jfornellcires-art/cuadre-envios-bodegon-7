@@ -14,6 +14,7 @@ interface Props {
 
 export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Props) {
   const [fondo, setFondo] = useState(0)
+  const [falta, setFalta] = useState(false)
   const abierto = datos.turnos.find((t) => t.operadoraId === operadoraId && t.estado === 'abierto')
   const ultimoCerrado = [...datos.turnos]
     .reverse()
@@ -21,7 +22,12 @@ export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Pro
 
   if (abierto) return <TurnoEditor datos={datos} turno={abierto} esAdmin={esAdmin} actualizar={actualizar} />
 
-  const abrir = () =>
+  const abrir = () => {
+    if (!(fondo > 0)) {
+      setFalta(true)
+      return
+    }
+    setFalta(false)
     actualizar((d) => ({
       ...d,
       turnos: [
@@ -39,15 +45,21 @@ export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Pro
         },
       ],
     }))
+  }
 
   return (
     <>
       <div className="card abrir">
         <h2>{esAdmin ? 'Esta operadora no tiene un turno abierto' : 'No tiene un turno abierto'}</h2>
         <label>
-          Fondo inicial de caja (solo dato; al cierre se cuenta sin el fondo)
-          <MoneyInput value={fondo} onChange={setFondo} />
+          Fondo inicial de caja
+          <MoneyInput value={fondo} onChange={setFondo} label="Fondo inicial de caja" />
         </label>
+        <p className="muted">
+          Para abrir el turno solo se escribe el fondo. Queda fijo en el turno (solo dato; al cierre el efectivo se
+          cuenta sin el fondo).
+        </p>
+        {falta && <p className="error">Escriba el fondo inicial de caja. Sin el fondo no se puede abrir el turno.</p>}
         <button className="primary" onClick={abrir}>
           Abrir turno
         </button>
