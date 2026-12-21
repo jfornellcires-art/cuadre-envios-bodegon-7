@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Cuadre de envíos · Bodegón 7",
+  "short_name": "Cuadre B7",
+  "description": "Balance y cuadre de envíos de dinero del Bodegón 7.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4eee3",
+  "theme_color": "#0b5a2e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

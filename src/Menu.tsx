@@ -1,3 +1,4 @@
+import { useInstalar } from './instalar'
 import { VERSION_ACTUAL, fechaVersion, nombreVersion, useHayVersionNueva } from './version'
 
 export type Seccion =
@@ -134,6 +135,7 @@ export function Menu({ vista, encargadaAbierta, actual, abierto, onIr, onCerrar 
 /** Abajo del menú: qué versión tiene cargada este equipo y aviso si ya hay una más nueva. */
 function PieVersion() {
   const nueva = useHayVersionNueva()
+  const instalar = useInstalar()
   const v = VERSION_ACTUAL
   return (
     <div className="pie-version" title={v.commit ? `Código ${v.commit}` : undefined}>
@@ -145,6 +147,11 @@ function PieVersion() {
         </button>
       ) : (
         <div className="pv-ok">✓ Al día</div>
+      )}
+      {instalar && (
+        <button className="pv-instalar" onClick={instalar} title="Queda con su icono en el escritorio y abre en ventana propia">
+          ⬇ Instalar en este equipo
+        </button>
       )}
     </div>
   )
