@@ -61,6 +61,8 @@ export interface ResumenDia {
   out: Record<string, number>
   deposito: number
   bolsas: Bolsa[]
+  /** Efectivo que quedó al terminar las bolsas, contado a mano (opcional, para la comprobación). */
+  quedaContado?: number
 }
 
 export interface Datos {

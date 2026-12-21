@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
-import type { FilaDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import type { ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { hoy, nuevoId, r2, usd } from '../money'
 import { descargarCierreExcel } from '../excel'
@@ -352,6 +352,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
     }
   }
 
+  const comp = comprobarBolsas(companias, turnos, resumen)
+
   const exportar = () => {
     const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit]
     descargarCSV(`dia-${fecha}.csv`, [
@@ -372,6 +374,17 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
         b.verificado ? 'Sí' : 'No',
         b.notas,
       ]),
+      [],
+      ['COMPROBACIÓN DE BOLSAS', ''],
+      ['Efectivo contado del día (turnos)', comp.efectivo],
+      ['Total bolsas', comp.totalBolsas],
+      ['Queda después de las bolsas', comp.queda],
+      ['Lo que debería quedar (ganancia − entregas − cancelados)', comp.deberia],
+      ['Diferencia', comp.diferencia],
+      ...(comp.contado !== undefined
+        ? [['Efectivo que quedó (contado)', comp.contado], ['Diferencia al contar', comp.diferenciaContado ?? 0]]
+        : []),
+      ...explicarDiferencia(comp, usd).map((f) => [f]),
     ])
   }
 
@@ -489,6 +502,100 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
         </button>
         <button onClick={exportar}>Exportar CSV</button>
       </div>
+
+      <Comprobacion c={comp} quedaContado={resumen.quedaContado ?? 0} setQuedaContado={(v) => guardar({ quedaContado: v })} />
     </>
+  )
+}
+
+const claseDif = (d: number) => (Math.abs(d) < 0.005 ? 'cuadra' : 'no-cuadra')
+
+function Comprobacion({
+  c,
+  quedaContado,
+  setQuedaContado,
+}: {
+  c: ComprobacionBolsas
+  quedaContado: number
+  setQuedaContado: (v: number) => void
+}) {
+  const frases = explicarDiferencia(c, usd)
+  return (
+    <section className="comprobacion">
+      <h3>Comprobación de las bolsas</h3>
+      {c.incompleta && (
+        <p className="aviso">Hay turnos abiertos. La comprobación usa solo los turnos cerrados y es final cuando se cierren todos.</p>
+      )}
+      <table className="grid reporte comprobacion-tabla">
+        <tbody>
+          <tr>
+            <td>Efectivo contado del día (todos los turnos cerrados)</td>
+            <td className="num">{usd(c.efectivo)}</td>
+          </tr>
+          <tr>
+            <td>− Total de las bolsas</td>
+            <td className="num">{usd(c.totalBolsas)}</td>
+          </tr>
+          <tr className="sub">
+            <td>Queda después de las bolsas</td>
+            <td className="num">{usd(c.queda)}</td>
+          </tr>
+          <tr>
+            <td>
+              Lo que debería quedar
+              <small className="muted detalle">
+                Ganancia {usd(c.ganancia)}
+                {c.entregas ? ` − entregas ${usd(c.entregas)}` : ''}
+                {c.cancelados ? ` − cancelados ${usd(c.cancelados)}` : ''}
+              </small>
+            </td>
+            <td className="num">{usd(c.deberia)}</td>
+          </tr>
+          <tr className={`sub ${claseDif(c.diferencia)}`}>
+            <td>Diferencia</td>
+            <td className="num">
+              {Math.abs(c.diferencia) < 0.005 ? '✅ Cuadra' : `❌ ${c.diferencia > 0 ? 'Sobran' : 'Faltan'} ${usd(Math.abs(c.diferencia))}`}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {frases.length > 0 && (
+        <ul className="explica">
+          {frases.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      )}
+      {(c.entregas !== 0 || c.cancelados !== 0) && (
+        <p className="hint">
+          Las entregas y los cancelados ya salieron de la caja, y el OUT de cada portal ya los trae descontados; por eso lo que
+          queda es la ganancia menos ellos.
+        </p>
+      )}
+
+      <table className="grid reporte comprobacion-tabla">
+        <tbody>
+          <tr>
+            <td>
+              Efectivo que quedó al terminar las bolsas (cuéntelo)
+              <small className="muted detalle">Opcional: para saber si se contó bien al hacer las bolsas.</small>
+            </td>
+            <td>
+              <MoneyInput label="Efectivo que quedó" value={quedaContado} onChange={setQuedaContado} />
+            </td>
+          </tr>
+          {c.diferenciaContado !== undefined && (
+            <tr className={`sub ${claseDif(c.diferenciaContado)}`}>
+              <td>Contado contra lo que queda</td>
+              <td className="num">
+                {Math.abs(c.diferenciaContado) < 0.005
+                  ? '✅ Cuadra'
+                  : `❌ ${c.diferenciaContado > 0 ? 'Sobran' : 'Faltan'} ${usd(Math.abs(c.diferenciaContado))}: alguna bolsa lleva ${c.diferenciaContado > 0 ? 'menos' : 'más'} de lo que dice`}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </section>
   )
 }

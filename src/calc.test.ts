@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -213,5 +213,43 @@ describe('filas de bolsas', () => {
     expect(filas.map((b) => b.companiaId)).toEqual(['intermex', 'maxi'])
     expect(cashBolsa(filas[0], [t], r)).toBe(2400)
     expect(filas[1]).toBe(guardada)
+  })
+})
+
+describe('comprobación de bolsas', () => {
+  const cs = [
+    { id: 'intermex', nombre: 'Intermex', tipo: 'envio' as const, tieneDebitos: true, tieneCancelados: true, activa: true },
+    { id: 'fax', nombre: 'Fax', tipo: 'servicio' as const, tieneDebitos: false, tieneCancelados: false, activa: true },
+  ]
+  // IN 1000 (200 débito), entregas 50, cancelados 30; fax 20 sin OUT. Cash = 1020 − 200 − 50 − 30 = 740.
+  const turno = (efectivo: number, estado: 'abierto' | 'cerrado' = 'cerrado'): Turno => ({
+    id: 't' + efectivo, operadoraId: 'o', fecha: '2026-12-20', apertura: '', fondoInicial: 0, efectivoContado: efectivo, estado, notas: '',
+    lineas: { intermex: { recibos: 1000, debitos: 200, cancelados: 30, entregas: 50 }, fax: { recibos: 20, debitos: 0, cancelados: 0 } },
+  })
+  // OUT del portal ya rebajado: 1000 − 70 de fee − 50 − 30 = 850.
+  const r: ResumenDia = { fecha: '2026-12-20', out: { intermex: 850 }, deposito: 0, bolsas: [] }
+  const usd = (n: number) => n.toFixed(2)
+
+  it('cuadra: lo que queda = ganancia − entregas − cancelados', () => {
+    const c = comprobarBolsas(cs, [turno(740)], r)
+    expect(c.totalBolsas).toBe(650)
+    expect(c.queda).toBe(90)
+    expect(c.ganancia).toBe(170)
+    expect(c.deberia).toBe(90)
+    expect(c.diferencia).toBe(0)
+    expect(explicarDiferencia(c, usd)).toEqual([])
+  })
+  it('explica faltante del turno y bolsa cambiada a mano', () => {
+    const b: Bolsa = { id: 'b', companiaId: 'intermex', cash: 640, cashManual: true, numero: '', contadoPor: '', verificado: false, notas: '' }
+    const c = comprobarBolsas(cs, [turno(735)], { ...r, bolsas: [b], quedaContado: 95 })
+    expect(c.porTurnos).toBe(-5)
+    expect(c.porBolsas).toBe(10)
+    expect(c.diferencia).toBe(5)
+    expect(c.resto).toBe(0)
+    expect(c.diferenciaContado).toBe(0)
+    expect(explicarDiferencia(c, usd)).toHaveLength(2)
+  })
+  it('marca incompleta si hay turnos abiertos', () => {
+    expect(comprobarBolsas(cs, [turno(740), turno(10, 'abierto')], r).incompleta).toBe(true)
   })
 })
