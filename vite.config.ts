@@ -13,15 +13,17 @@ const git = (cmd: string) => {
 
 /**
  * Versión de esta publicación, generada sola en cada construcción.
- * - numero: cantidad de cambios (commits) en el repo; sube con cada actualización.
- *   Si Cloudflare baja el repo incompleto (clon superficial) no se puede contar y queda vacío.
+ * - numero: el número del PR que se publicó (sale del mensaje del último cambio, p. ej. "... (#18)"),
+ *   que es el mismo número que se usa al hablar de cada actualización. Cloudflare baja solo el
+ *   último cambio (clon superficial), por eso no se cuentan commits. Si no hay PR, queda 0.
  * - fecha: momento de la construcción (ISO); la app la muestra en hora de Florida.
  * - commit: código corto del cambio, para soporte.
  */
 const commit = (process.env.WORKERS_CI_COMMIT_SHA || git('rev-parse HEAD')).slice(0, 7)
-const completo = git('rev-parse --is-shallow-repository') === 'false'
+const asunto = git('log -1 --format=%s')
+const pr = asunto.match(/\(#(\d+)\)\s*$/) ?? asunto.match(/^Merge pull request #(\d+)/)
 const VERSION = {
-  numero: completo ? Number(git('rev-list --count HEAD')) || 0 : 0,
+  numero: pr ? Number(pr[1]) : 0,
   fecha: new Date().toISOString(),
   commit,
 }
