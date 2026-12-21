@@ -7,6 +7,7 @@ import {
   explicarDiferencia,
   columnasCuadre,
   companiasVisibles,
+  filasCuadreDiario,
   cuadreTurno,
   estadoCuadre,
   ETIQUETA_ESTADO,
@@ -107,7 +108,9 @@ export function hojaCuadre(
     nombre: c.nombre.toUpperCase(),
     turnos: [c.turno],
   }));
-  const companias = companiasVisibles(datos.companias, turnos);
+  // Sin compañías sin operaciones ni filas en cero (igual que la pantalla).
+  const filas = filasCuadreDiario(datos.companias, turnos);
+  const companias = filas.companias;
   const n = cols.length;
   const t = tituloFecha(fecha);
 
@@ -153,11 +156,7 @@ export function hojaCuadre(
     };
   });
   const totalDif = r2(cuadres.reduce((a, c) => a + c.diferencia, 0));
-  const conDebitos = companias.filter((co) => co.tieneDebitos);
-  const conCancelados = companias.filter((co) => co.tieneCancelados);
-  const conEntregas = companias.filter((co) =>
-    turnos.some((tu) => (tu.lineas[co.id]?.entregas ?? 0) !== 0),
-  );
+  const { conDebitos, conCancelados, conEntregas } = filas;
 
   const data: Row[] = [
     [

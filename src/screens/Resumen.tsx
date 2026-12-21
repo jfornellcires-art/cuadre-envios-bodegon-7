@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
@@ -206,10 +206,11 @@ function TurnosDelDia({ datos, turnos }: { datos: Datos; turnos: Turno[] }) {
 
 function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; turnos: Turno[] }) {
   const cols = columnasPorTurno(datos, turnos)
-  const companias = companiasVisibles(datos.companias, turnos)
-  const conDebitos = companias.filter((c) => c.tieneDebitos)
-  const conCancelados = companias.filter((c) => c.tieneCancelados)
-  const conEntregas = companias.filter((c) => turnos.some((t) => (t.lineas[c.id]?.entregas ?? 0) !== 0))
+  const [todas, setTodas] = useState(false)
+  const { companias, conDebitos, conCancelados, conEntregas, ocultas } = filasCuadreDiario(datos.companias, turnos, todas)
+  const completo = filasCuadreDiario(datos.companias, turnos, true)
+  const hayCeros =
+    ocultas > 0 || completo.conDebitos.length !== conDebitos.length || completo.conCancelados.length !== conCancelados.length
 
   const cuadres = cols.map((col) => {
     const cs = col.turnos.map(cuadreTurno)
@@ -247,6 +248,16 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   return (
     <>
       <h3 className="print-title">CUADRE DIARIO · {fecha}</h3>
+      {(hayCeros || todas) && (
+        <p className="hint no-print">
+          {todas
+            ? 'Se ven todas las compañías y filas, también las que están en cero.'
+            : `No se muestran las compañías sin operaciones ni las filas en cero${ocultas > 0 ? ` (${ocultas} compañía${ocultas === 1 ? '' : 's'} sin operaciones)` : ''}.`}{' '}
+          <button className="link" onClick={() => setTodas(!todas)}>
+            {todas ? 'Ocultar las que están en cero' : 'Mostrar todas'}
+          </button>
+        </p>
+      )}
       <table className="grid reporte">
         <thead>
           <tr>

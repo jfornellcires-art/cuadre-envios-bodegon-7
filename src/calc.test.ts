@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -260,5 +260,26 @@ describe('comprobación de bolsas', () => {
   })
   it('marca incompleta si hay turnos abiertos', () => {
     expect(comprobarBolsas(cs, [turno(740), turno(10, 'abierto')], r).incompleta).toBe(true)
+  })
+})
+
+describe('filasCuadreDiario', () => {
+  const turnos = [
+    turno({ lineas: { intermex: { recibos: 100, debitos: 40, cancelados: 0 } } }),
+    turno({ id: 't2', lineas: { maxi: { recibos: 0, debitos: 0, cancelados: 25 }, ria: { recibos: 0, debitos: 0, cancelados: 0 } } }),
+  ]
+  it('deja fuera compañías sin operaciones y filas en cero', () => {
+    const f = filasCuadreDiario(COMPANIAS_INICIALES, turnos)
+    expect(f.companias.map((c) => c.id)).toEqual(['intermex', 'maxi'])
+    expect(f.conDebitos.map((c) => c.id)).toEqual(['intermex'])
+    expect(f.conCancelados.map((c) => c.id)).toEqual(['maxi'])
+    expect(f.conEntregas).toEqual([])
+    expect(f.ocultas).toBe(COMPANIAS_INICIALES.length - 2)
+  })
+  it('con "Mostrar todas" salen todas como antes', () => {
+    const f = filasCuadreDiario(COMPANIAS_INICIALES, turnos, true)
+    expect(f.companias.length).toBe(COMPANIAS_INICIALES.length)
+    expect(f.conDebitos.length).toBe(COMPANIAS_INICIALES.filter((c) => c.tieneDebitos).length)
+    expect(f.ocultas).toBe(0)
   })
 })
