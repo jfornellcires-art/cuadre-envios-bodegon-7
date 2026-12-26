@@ -3,10 +3,11 @@ import { autorizarEquipo } from '../store'
 
 interface Props {
   onListo: () => void
+  onDesarrollador: () => void
 }
 
 /** Pantalla para un equipo (PC) que todavía no está autorizado. */
-export function AutorizarEquipo({ onListo }: Props) {
+export function AutorizarEquipo({ onListo, onDesarrollador }: Props) {
   const [nombre, setNombre] = useState('')
   const [modo, setModo] = useState<'pin' | 'codigo'>('pin')
   const [clave, setClave] = useState('')
@@ -62,6 +63,9 @@ export function AutorizarEquipo({ onListo }: Props) {
       {error && <p className="error">{error}</p>}
       <button className="primary" type="submit" disabled={!nombre.trim() || clave.length < 4 || enviando}>
         Autorizar este equipo
+      </button>
+      <button type="button" className="enlace" onClick={onDesarrollador}>
+        Soy el desarrollador
       </button>
     </form>
   )

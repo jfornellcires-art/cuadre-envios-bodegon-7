@@ -3,9 +3,10 @@ import { api } from '../store'
 
 interface Props {
   onEntrar: (quien: string, pin: string) => Promise<void>
+  onDesarrollador: () => void
 }
 
-export function Login({ onEntrar }: Props) {
+export function Login({ onEntrar, onDesarrollador }: Props) {
   const [operadoras, setOperadoras] = useState<{ id: string; nombre: string }[] | null>(null)
   const [quien, setQuien] = useState('')
   const [pin, setPin] = useState('')
@@ -74,6 +75,9 @@ export function Login({ onEntrar }: Props) {
           Primera vez: entre como Encargada (PIN inicial 0000) y agregue las operadoras en Configuración.
         </p>
       )}
+      <button type="button" className="enlace" onClick={onDesarrollador}>
+        Soy el desarrollador
+      </button>
     </form>
   )
 }

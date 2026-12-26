@@ -61,7 +61,7 @@ export function Equipos() {
   return (
     <div className="card">
       <p className="hint">
-        Solo los equipos de esta lista pueden abrir la app. Para autorizar otro equipo, ábralo y escriba el PIN de
+        Solo los equipos de esta lista pueden abrir la app (el desarrollador entra aparte, con su propio PIN). Para autorizar otro equipo, ábralo y escriba el PIN de
         encargada, o genere aquí un código y escríbalo en ese equipo. Los equipos que no se usan hace más de {DIAS_SIN_USO} días
         salen en gris: si ya no se usan, quítelos.
       </p>

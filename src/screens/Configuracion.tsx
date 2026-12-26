@@ -7,6 +7,7 @@ import {
   importarRespaldo,
   olvidarV1,
 } from "../store";
+import { ConfigDesarrollador } from "./AccesoDesarrollador";
 import type { Compania, Datos, Operadora } from "../types";
 
 interface Props {
@@ -382,6 +383,8 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
           </div>
         </div>
       )}
+
+      {parte === "cuenta" && <ConfigDesarrollador />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Menu, esDeEncargada, seccionPermitida, tituloDe, type Seccion, type VistaMenu } from './Menu'
-import { EVENTO_EQUIPO_NO, estadoEquipo, useNube } from './store'
+import { DESARROLLADOR, EVENTO_EQUIPO_NO, estadoEquipo, useNube } from './store'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
 import { Inicio } from './screens/Inicio'
@@ -9,6 +9,7 @@ import { CuadrarTurno, MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
 import { CambiarPin } from './screens/Configuracion'
 import { PinEncargada } from './screens/PinEncargada'
+import { AccesoDesarrollador } from './screens/AccesoDesarrollador'
 import { AutorizarEquipo } from './screens/AutorizarEquipo'
 import { Equipos } from './screens/Equipos'
 
@@ -22,6 +23,8 @@ export default function App() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   // ¿Este equipo está autorizado? null = verificando.
   const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
+  // Se abrió la entrada del desarrollador (con su PIN, desde cualquier equipo).
+  const [entradaDev, setEntradaDev] = useState(false)
 
   useEffect(() => {
     estadoEquipo()
@@ -46,6 +49,7 @@ export default function App() {
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
+  const esDev = sesion?.tipo === 'admin' && !!sesion.dev
   // Operadora de este equipo: la que entró, o la que desbloqueó el menú de encargada.
   const base = sesion?.tipo === 'operadora' ? sesion.operadoraId : operadoraBase
   const vista: VistaMenu = base ? 'ambos' : 'admin'
@@ -57,7 +61,9 @@ export default function App() {
     ? null
     : base
       ? `${nombreDe(base) ?? ''}${esAdmin ? ' · Encargada' : ''}`
-      : 'Encargada'
+      : esDev
+        ? 'Desarrollador'
+        : 'Encargada'
 
   return (
     <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
@@ -89,8 +95,20 @@ export default function App() {
 
       {equipoOk === null && <p className="card">Cargando…</p>}
 
-      {equipoOk === false && (
+      {entradaDev && equipoOk !== null && (
+        <AccesoDesarrollador
+          onEntrar={async (pin) => {
+            await iniciar(DESARROLLADOR, pin)
+            setEquipoOk(true)
+            setEntradaDev(false)
+          }}
+          onVolver={() => setEntradaDev(false)}
+        />
+      )}
+
+      {equipoOk === false && !entradaDev && (
         <AutorizarEquipo
+          onDesarrollador={() => setEntradaDev(true)}
           onListo={() => {
             setEquipoOk(true)
             void recargar()
@@ -102,7 +120,9 @@ export default function App() {
 
       {equipoOk && cargando && <p className="card">Cargando…</p>}
 
-      {equipoOk && !cargando && (!sesion || !datos) && <Login onEntrar={iniciar} />}
+      {equipoOk && !cargando && (!sesion || !datos) && !entradaDev && (
+        <Login onEntrar={iniciar} onDesarrollador={() => setEntradaDev(true)} />
+      )}
 
       {equipoOk && !cargando && datos && sesion && (
         <div className="cuerpo">
