@@ -59,6 +59,13 @@ describe('Excel del cierre', () => {
     expect(filas.find((f) => f[0] === 'SOBRANTE / FALTANTE')?.[1]).toBe(372.89)
   })
 
+  it('pone el débito de tienda como fila aparte y lo cuenta en el total', () => {
+    const d = { ...datosEjemplo, turnos: [{ ...turnoYanet, efectivoContado: 2032, debitoTienda: 100 }] }
+    const filas = filasDe(hojasCierre(d, '2026-12-19')[0])
+    expect(filas.find((f) => f[0] === 'DEBITO DE TIENDA')?.[1]).toBe(100)
+    expect(filas.find((f) => f[0] === 'SOBRANTE / FALTANTE')?.[1]).toBe(372.89)
+  })
+
   it('arma DIA con IN / OUT / PROFIT y depósito', () => {
     const [, dia] = hojasCierre(datosEjemplo, '2026-12-19')
     const filas = filasDe(dia)

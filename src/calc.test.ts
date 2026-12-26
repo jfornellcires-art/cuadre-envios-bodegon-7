@@ -52,6 +52,16 @@ describe('cuadreTurno', () => {
     expect(estadoCuadre(c.diferencia)).toBe('cuadrado')
   })
 
+  it('resta el débito de tienda del cash que debe haber', () => {
+    const t = turno({ efectivoContado: 300, debitoTienda: 120, lineas: { ria: { recibos: 500, debitos: 80, cancelados: 0 } } })
+    const c = cuadreTurno(t)
+    expect(c.totalDebitos).toBe(80)
+    expect(c.cashEsperado).toBe(300)
+    expect(c.diferencia).toBe(0)
+    expect(revisarCierre(t, COMPANIAS_INICIALES).errores).toEqual([])
+    expect(revisarCierre({ ...t, debitoTienda: 450 }, COMPANIAS_INICIALES).errores[0]).toMatch(/débito de tienda \(530.00\)/)
+  })
+
   it('marca faltante cuando falta dinero', () => {
     const c = cuadreTurno(
       turno({
@@ -257,6 +267,12 @@ describe('comprobación de bolsas', () => {
     expect(c.diferencia).toBe(5)
     expect(c.resto).toBe(0)
     expect(explicarDiferencia(c, usd)).toHaveLength(2)
+  })
+  it('el débito de tienda no descuadra las bolsas', () => {
+    const c = comprobarBolsas(cs, [{ ...turno(640), debitoTienda: 100 }], r)
+    expect(c.totalBolsas).toBe(650)
+    expect(c.debitoTienda).toBe(100)
+    expect(c.diferencia).toBe(0)
   })
   it('marca incompleta si hay turnos abiertos', () => {
     expect(comprobarBolsas(cs, [turno(740), turno(10, 'abierto')], r).incompleta).toBe(true)

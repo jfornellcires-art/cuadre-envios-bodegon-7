@@ -140,6 +140,7 @@ export function hojaCuadre(
         | "totalRecibos"
         | "cash"
         | "totalDebitos"
+        | "debitoTienda"
         | "totalCancelados"
         | "totalEntregas"
         | "entregado"
@@ -149,6 +150,7 @@ export function hojaCuadre(
       recibos: s("totalRecibos"),
       cash: s("cash"),
       debitos: s("totalDebitos"),
+      tienda: s("debitoTienda"),
       cancelados: s("totalCancelados"),
       entregas: s("totalEntregas"),
       entregado: s("entregado"),
@@ -196,9 +198,17 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "debitos")),
       ),
     ),
+    ...(cuadres.some((c) => c.tienda !== 0)
+      ? [
+          fila(
+            nombreCo("DEBITO DE TIENDA", { textColor: ROJO }),
+            cuadres.map((c) => c.tienda),
+          ),
+        ]
+      : []),
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
-      cuadres.map((c) => r2(c.cash + c.debitos)),
+      cuadres.map((c) => r2(c.cash + c.debitos + c.tienda)),
       AMARILLO_NEGRITA,
     ),
     [],
@@ -405,6 +415,7 @@ function filasComprobacion(c: ReturnType<typeof comprobarBolsas>): Row[] {
   return [
     [enc("COMPROBACION DE BOLSAS", { backgroundColor: LILA, columnSpan: 4 }), null, null, null],
     fila("EFECTIVO DEL DIA", c.efectivo),
+    ...(c.debitoTienda ? [fila("INCLUYE DEBITO DE TIENDA", c.debitoTienda)] : []),
     fila("TOTAL BOLSAS", c.totalBolsas),
     fila("QUEDA DESPUES DE LAS BOLSAS", c.queda),
     fila("DEBERIA QUEDAR (GANANCIA BODEGON)", c.deberia),

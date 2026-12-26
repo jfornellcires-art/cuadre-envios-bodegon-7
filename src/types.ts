@@ -37,6 +37,8 @@ export interface Turno {
   cierre?: string
   fondoInicial: number
   efectivoContado: number
+  /** Débito de tienda: un solo monto por turno, sin compañía. Se resta del cash que debe haber. */
+  debitoTienda?: number
   estado: 'abierto' | 'cerrado'
   notas: string
   lineas: Record<string, LineaTurno>

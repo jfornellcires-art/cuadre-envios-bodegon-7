@@ -8,17 +8,20 @@ export const linea = (t: Turno, companiaId: string): LineaTurno =>
 
 export interface CuadreTurno {
   totalRecibos: number
+  /** Débitos de las compañías (sin el débito de tienda). */
   totalDebitos: number
+  /** Débito de tienda del turno (no es de ninguna compañía). */
+  debitoTienda: number
   totalCancelados: number
   /** Pagos en cash a clientes. */
   totalEntregas: number
-  /** Cash cobrado según lo entrado = recibos − débitos. */
+  /** Cash cobrado según lo entrado = recibos − débitos − débito de tienda. */
   cashCobrado: number
-  /** Cash que debe haber = total − débitos − entregas − cancelados. */
+  /** Cash que debe haber = total − débitos − débito de tienda − entregas − cancelados. */
   cashEsperado: number
   /** Cash contado = efectivo contado (la operadora cuenta sin el fondo; el fondo es solo dato). */
   cash: number
-  /** entregado = cash + débitos + entregas + cancelados. */
+  /** entregado = cash + débitos + débito de tienda + entregas + cancelados. */
   entregado: number
   /** entregado − recibos. Positivo = sobrante, negativo = faltante. */
   diferencia: number
@@ -36,14 +39,16 @@ export function cuadreTurno(t: Turno): CuadreTurno {
     totalEntregas += l.entregas || 0
   }
   const cash = r2(t.efectivoContado || 0)
-  const entregado = r2(cash + totalDebitos + totalEntregas + totalCancelados)
+  const debitoTienda = r2(t.debitoTienda || 0)
+  const entregado = r2(cash + totalDebitos + debitoTienda + totalEntregas + totalCancelados)
   return {
     totalRecibos: r2(totalRecibos),
     totalDebitos: r2(totalDebitos),
+    debitoTienda,
     totalCancelados: r2(totalCancelados),
     totalEntregas: r2(totalEntregas),
-    cashCobrado: r2(totalRecibos - totalDebitos),
-    cashEsperado: r2(totalRecibos - totalDebitos - totalEntregas - totalCancelados),
+    cashCobrado: r2(totalRecibos - totalDebitos - debitoTienda),
+    cashEsperado: r2(totalRecibos - totalDebitos - debitoTienda - totalEntregas - totalCancelados),
     cash,
     entregado,
     diferencia: r2(entregado - totalRecibos),
@@ -122,8 +127,10 @@ export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resum
 export interface ComprobacionBolsas {
   /** Hay turnos abiertos: la comprobación no es final. */
   incompleta: boolean
-  /** Efectivo del día de los turnos cerrados, sin rebajar entregas ni cancelados (contado + entregas + cancelados). */
+  /** Efectivo del día de los turnos cerrados, sin rebajar débito de tienda, entregas ni cancelados (contado + los tres). */
   efectivo: number
+  /** Débito de tienda incluido en efectivo. */
+  debitoTienda: number
   totalBolsas: number
   /** efectivo − total bolsas. */
   queda: number
@@ -146,14 +153,15 @@ export interface ComprobacionBolsas {
 /**
  * Comprueba las bolsas contra la ganancia del día.
  * El OUT de cada aplicación ya trae descontados entregas y cancelados, así que en esta comprobación
- * no se rebajan en ningún lado: efectivo del día = contado + entregas + cancelados = IN − débitos ± sobrantes.
+ * no se rebajan en ningún lado: efectivo del día = contado + débito de tienda + entregas + cancelados = IN − débitos ± sobrantes.
  * Bolsas = OUT − débitos. Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
   const cs = cerrados.map(cuadreTurno)
   const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
-  const efectivo = suma((c) => c.cash + c.totalEntregas + c.totalCancelados)
+  const efectivo = suma((c) => c.cash + c.debitoTienda + c.totalEntregas + c.totalCancelados)
+  const debitoTienda = suma((c) => c.debitoTienda)
   const entregas = suma((c) => c.totalEntregas)
   const cancelados = suma((c) => c.totalCancelados)
   const porTurnos = suma((c) => c.diferencia)
@@ -169,6 +177,7 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
   return {
     incompleta: cerrados.length < turnosDelDia.length,
     efectivo,
+    debitoTienda,
     totalBolsas,
     queda,
     ganancia,
@@ -278,6 +287,10 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
     if ((l.debitos || 0) > (l.recibos || 0) + 0.005)
       errores.push(`En ${nombre(id)} el débito (${(l.debitos || 0).toFixed(2)}) es mayor que el total (${(l.recibos || 0).toFixed(2)}).`)
   }
+  if (c.totalRecibos > 0 && c.cashCobrado < -0.005 && errores.length === 0)
+    errores.push(
+      `Los débitos con el débito de tienda (${r2(c.totalDebitos + c.debitoTienda).toFixed(2)}) son mayores que el total del turno (${c.totalRecibos.toFixed(2)}).`,
+    )
   if (c.totalEntregas > r2((t.fondoInicial || 0) + c.cashCobrado) + 0.005)
     avisos.push('Las entregas son mayores que el fondo más el cash cobrado. ¿Están bien escritas?')
   if (errores.length === 0 && Math.abs(c.diferencia) >= LIMITES.diferencia)
