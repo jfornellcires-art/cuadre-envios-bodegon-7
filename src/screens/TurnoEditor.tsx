@@ -172,7 +172,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           </div>
         )}
         <label>
-          Débito de tienda (un solo monto por turno)
+          Débito de tienda
           <MoneyInput
             value={turno.debitoTienda ?? 0}
             disabled={!editable}
