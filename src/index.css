@@ -70,6 +70,7 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 }
 .pin { display: inline-flex; gap: 4px; align-items: center; }
 .pin input { width: 100px; }
+.enlace { background: none; border: 0; padding: 4px; color: inherit; opacity: .75; text-decoration: underline; font-size: .85rem; justify-self: center; }
 
 /* --- Menú de la encargada (una sola página con menú y submenús) --- */
 .app.con-menu { max-width: 1300px; }

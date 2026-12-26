@@ -15,12 +15,15 @@ interface Config {
   companias: Compania[]
   operadoras: Operadora[] // pin = hash
   pinAdmin: string // hash
+  pinDev?: string // hash; sin valor = acceso de desarrollador apagado
   sal: string
 }
 
-type Sesion = { rol: 'admin' } | { rol: 'operadora'; operadoraId: string }
+type Sesion = { rol: 'admin' } | { rol: 'dev' } | { rol: 'operadora'; operadoraId: string }
 
 const DIAS_SESION = 30
+/** La sesión de desarrollador entra desde cualquier equipo, por eso dura menos. */
+const HORAS_SESION_DEV = 12
 const MAX_FALLOS = 5
 const BLOQUEO_MS = 5 * 60 * 1000
 /** Autorizar una PC nueva con el PIN se hace desde internet: tras 5 fallos se bloquea 24 h (el código de 6 cifras sigue sirviendo). */
@@ -124,6 +127,34 @@ async function contarFallo(db: D1Database, quien: string, ms = BLOQUEO_MS) {
     .run()
 }
 
+/**
+ * Reserva un intento ANTES de revisar el PIN, en un solo paso de la base de datos, para que muchas
+ * peticiones a la vez no pasen del límite. Devuelve false si ya está bloqueado.
+ */
+async function reservarIntento(db: D1Database, quien: string, ms: number) {
+  const fila = await db
+    .prepare(
+      `INSERT INTO intentos (quien, fallos, desde) VALUES (?1, 1, ?2)
+       ON CONFLICT(quien) DO UPDATE SET
+         fallos = CASE WHEN ?2 - desde >= ?3 THEN 1 ELSE fallos + 1 END,
+         desde = CASE WHEN ?2 - desde >= ?3 THEN ?2 ELSE desde END
+       RETURNING fallos`,
+    )
+    .bind(quien, Date.now(), ms)
+    .first<{ fallos: number }>()
+  return !!fila && fila.fallos <= MAX_FALLOS
+}
+
+/** El PIN de desarrollador es lo único que protege esa entrada: largo y no obvio. Devuelve el problema, o ''. */
+function problemaPinDev(pin: unknown): string {
+  if (typeof pin !== 'string' || !/^\d{8,12}$/.test(pin)) return 'El PIN de desarrollador debe tener de 8 a 12 números'
+  const pasos = new Set([...pin].slice(1).map((c, i) => (Number(c) - Number(pin[i]) + 10) % 10))
+  if (pasos.size === 1 && [0, 1, 9].includes([...pasos][0])) return 'Ese PIN es muy fácil. No use números iguales ni seguidos.'
+  return ''
+}
+
+const SESION_DEV = JSON.stringify({ rol: 'dev' } satisfies Sesion)
+
 const sinPins = (ops: Operadora[]) => ops.map((o) => ({ ...o, pin: '' }))
 
 async function guardarTurno(db: D1Database, t: Turno) {
@@ -171,8 +202,30 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
 
   // --- Autorización del equipo (PC) ---
   const equipo = await equipoDe(request, db)
+  const sesion = await sesionDe(request, db)
+  const esDev = sesion?.rol === 'dev'
 
-  if (metodo === 'GET' && ruta === 'equipo') return json({ autorizado: !!equipo, nombre: equipo?.nombre ?? null })
+  if (metodo === 'GET' && ruta === 'equipo')
+    return json({ autorizado: !!equipo || esDev, nombre: equipo?.nombre ?? null })
+
+  // --- Entrada del desarrollador: desde cualquier equipo, solo con su PIN ---
+  if (metodo === 'POST' && ruta === 'dev/login') {
+    const { pin } = await cuerpo<{ pin?: string }>()
+    if (typeof pin !== 'string' || !pin) return error(400, 'Escriba el PIN de desarrollador.')
+    const cfg = await leerConfig(db)
+    if (!cfg.pinDev) return error(401, 'El acceso de desarrollador no está activado.')
+    if (!(await reservarIntento(db, 'dev-pin', BLOQUEO_EQUIPO_MS)))
+      return error(429, 'Demasiados intentos. Espere 24 horas o ponga un PIN nuevo desde una PC autorizada.')
+    if ((await hash(cfg.sal, pin)) !== cfg.pinDev) return error(401, 'PIN de desarrollador incorrecto')
+    const token = aleatorio()
+    const ahora = Date.now()
+    await db.batch([
+      db.prepare('DELETE FROM intentos WHERE quien = ?1').bind('dev-pin'),
+      db.prepare('DELETE FROM sesiones WHERE expira < ?1').bind(ahora),
+      db.prepare('INSERT INTO sesiones (token, valor, expira) VALUES (?1, ?2, ?3)').bind(token, SESION_DEV, ahora + HORAS_SESION_DEV * 3600_000),
+    ])
+    return json({ token, sesion: { rol: 'dev' } })
+  }
 
   if (metodo === 'POST' && ruta === 'equipo/autorizar') {
     const { nombre, pin, codigo } = await cuerpo<{ nombre?: string; pin?: string; codigo?: string }>()
@@ -208,8 +261,8 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
     return json({ token, nombre: nom })
   }
 
-  // Todo lo demás solo desde un equipo autorizado.
-  if (!equipo) return json({ error: 'Este equipo no está autorizado.', equipo: false }, 403)
+  // Todo lo demás solo desde un equipo autorizado, o con la sesión del desarrollador.
+  if (!equipo && !esDev) return json({ error: 'Este equipo no está autorizado.', equipo: false }, 403)
 
   // --- Rutas públicas (para equipos autorizados) ---
   if (metodo === 'GET' && ruta === 'publico') {
@@ -252,9 +305,9 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   }
 
   // --- Rutas con sesión ---
-  const sesion = await sesionDe(request, db)
   if (!sesion) return error(401, 'Sesión vencida. Entre de nuevo.')
-  const esAdmin = sesion.rol === 'admin'
+  // El desarrollador ve y hace lo mismo que la encargada.
+  const esAdmin = sesion.rol !== 'operadora'
 
   if (metodo === 'POST' && ruta === 'logout') {
     const token = request.headers.get('authorization')!.replace(/^Bearer\s+/i, '')
@@ -318,11 +371,33 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
 
   if (!esAdmin) return error(403, 'Solo la encargada puede hacer esto')
 
+  if (metodo === 'GET' && ruta === 'dev') return json({ activo: !!(await leerConfig(db)).pinDev })
+
+  // Poner, cambiar o quitar el PIN de desarrollador cierra las otras sesiones de desarrollador.
+  if ((metodo === 'PUT' || metodo === 'DELETE') && ruta === 'dev/pin') {
+    const cfg = await leerConfig(db)
+    if (metodo === 'PUT') {
+      const { pin } = await cuerpo<{ pin?: string }>()
+      const problema = problemaPinDev(pin)
+      if (problema) return error(400, problema)
+      const h = await hash(cfg.sal, pin!)
+      if (h === cfg.pinAdmin) return error(400, 'Use un PIN distinto al de encargada.')
+      cfg.pinDev = h
+    } else delete cfg.pinDev
+    await guardarConfig(db, cfg)
+    const token = request.headers.get('authorization')!.replace(/^Bearer\s+/i, '')
+    await db.batch([
+      db.prepare('DELETE FROM intentos WHERE quien = ?1').bind('dev-pin'),
+      db.prepare('DELETE FROM sesiones WHERE valor = ?1 AND token <> ?2').bind(SESION_DEV, metodo === 'PUT' ? token : ''),
+    ])
+    return json({ ok: true })
+  }
+
   if (metodo === 'GET' && ruta === 'equipos') {
     const { results } = await db
       .prepare('SELECT id, nombre, creado, ultimo FROM equipos ORDER BY creado')
       .all<{ id: string; nombre: string; creado: number; ultimo: number }>()
-    return json({ equipos: results.map((e) => ({ ...e, esEste: e.id === equipo.id })) })
+    return json({ equipos: results.map((e) => ({ ...e, esEste: e.id === equipo?.id })) })
   }
 
   if (metodo === 'PUT' && partes[0] === 'equipos' && partes[1]) {

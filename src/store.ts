@@ -6,8 +6,8 @@ import type { Datos } from './types'
  * Las pantallas solo usan `datos` y `actualizar`; esta capa envía los cambios.
  */
 
-export type Sesion = { tipo: 'operadora'; operadoraId: string } | { tipo: 'admin' }
-type SesionApi = { rol: 'admin' } | { rol: 'operadora'; operadoraId: string }
+export type Sesion = { tipo: 'operadora'; operadoraId: string } | { tipo: 'admin'; dev?: boolean }
+type SesionApi = { rol: 'admin' } | { rol: 'dev' } | { rol: 'operadora'; operadoraId: string }
 
 const CLAVE_TOKEN = 'cuadre-envios-bodegon-7:token'
 const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
@@ -47,12 +47,22 @@ export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Pr
 }
 
 const aSesion = (s: SesionApi): Sesion =>
-  s.rol === 'admin' ? { tipo: 'admin' } : { tipo: 'operadora', operadoraId: s.operadoraId }
+  s.rol === 'operadora' ? { tipo: 'operadora', operadoraId: s.operadoraId } : { tipo: 'admin', dev: s.rol === 'dev' }
 
 export async function entrar(quien: string, pin: string): Promise<void> {
   const r = await api<{ token: string }>('login', 'POST', { quien, pin })
   localStorage.setItem(CLAVE_TOKEN, r.token)
 }
+
+/** Quién entra como desarrollador (con su propio PIN, sin que el equipo esté autorizado). */
+export const DESARROLLADOR = 'desarrollador'
+async function entrarDev(pin: string): Promise<void> {
+  const r = await api<{ token: string }>('dev/login', 'POST', { pin })
+  localStorage.setItem(CLAVE_TOKEN, r.token)
+}
+export const estadoDev = () => api<{ activo: boolean }>('dev')
+export const ponerPinDev = (pin: string) => api('dev/pin', 'PUT', { pin })
+export const quitarDev = () => api('dev/pin', 'DELETE')
 
 export const estadoEquipo = () => api<{ autorizado: boolean; nombre: string | null }>('equipo')
 
@@ -101,6 +111,7 @@ export function useNube() {
   const [aviso, setAviso] = useState('')
   const ref = useRef<Datos | null>(null)
   const enviando = useRef(0)
+  const esDev = useRef(false)
 
   const [operadoraBase, setOperadoraBase] = useState<string | null>(() =>
     localStorage.getItem(CLAVE_TOKEN_OP) ? localStorage.getItem(CLAVE_OP_ID) : null,
@@ -123,6 +134,7 @@ export function useNube() {
       ref.current = r.datos
       setDatos(r.datos)
       setSesion(aSesion(r.sesion))
+      esDev.current = r.sesion.rol === 'dev'
       setAviso('')
     } catch (e) {
       if (e instanceof ErrorApi && e.status === 401) {
@@ -136,6 +148,8 @@ export function useNube() {
           return
         } else salirLocal()
       }
+      // Sesión de desarrollador vencida en un equipo no autorizado: no se dejan los datos en pantalla.
+      else if (e instanceof ErrorApi && e.status === 403 && esDev.current) salirLocal()
       else setAviso('Sin conexión con el servidor. Se reintentará.')
     } finally {
       setCargando(false)
@@ -196,7 +210,7 @@ export function useNube() {
 
   const iniciar = useCallback(
     async (quien: string, pin: string) => {
-      await entrar(quien, pin)
+      await (quien === DESARROLLADOR ? entrarDev(pin) : entrar(quien, pin))
       setCargando(true)
       await recargar()
     },
