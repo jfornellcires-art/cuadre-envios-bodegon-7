@@ -172,6 +172,14 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           </div>
         )}
         <label>
+          Débito de tienda
+          <MoneyInput
+            value={turno.debitoTienda ?? 0}
+            disabled={!editable}
+            onChange={(v) => cambiarTurno({ debitoTienda: v })}
+          />
+        </label>
+        <label>
           Efectivo contado al cierre (sin el fondo)
           <MoneyInput
             value={turno.efectivoContado}
@@ -191,7 +199,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <dl className="resultado">
         <div>
-          <dt>Cash que debe haber (total − débitos − entregas − cancelados)</dt>
+          <dt>Cash que debe haber (total − débitos − débito de tienda − entregas − cancelados)</dt>
           <dd>{usd(c.cashEsperado)}</dd>
         </div>
         <div className={`estado ${estado}`}>

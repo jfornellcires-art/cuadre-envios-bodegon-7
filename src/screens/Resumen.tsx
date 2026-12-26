@@ -214,8 +214,8 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
 
   const cuadres = cols.map((col) => {
     const cs = col.turnos.map(cuadreTurno)
-    const s = (k: 'totalRecibos' | 'cash' | 'entregado' | 'diferencia') => r2(cs.reduce((a, c) => a + c[k], 0))
-    return { recibos: s('totalRecibos'), cash: s('cash'), entregado: s('entregado'), diferencia: s('diferencia') }
+    const s = (k: 'totalRecibos' | 'cash' | 'debitoTienda' | 'entregado' | 'diferencia') => r2(cs.reduce((a, c) => a + c[k], 0))
+    return { recibos: s('totalRecibos'), cash: s('cash'), tienda: s('debitoTienda'), entregado: s('entregado'), diferencia: s('diferencia') }
   })
   const total = (k: keyof (typeof cuadres)[number]) => r2(cuadres.reduce((a, c) => a + c[k], 0))
 
@@ -226,6 +226,8 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
 
   const recibos = companias.map((c) => filaCompania(c, 'recibos', c.nombre))
   const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
+  const hayTienda = todas || cuadres.some((c) => c.tienda !== 0)
+  const tienda = hayTienda ? [{ etiqueta: 'Débito de tienda', vals: cuadres.map((c) => c.tienda), total: total('tienda') }] : []
   const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
   const entregas = conEntregas.map((c) => filaCompania(c, 'entregas', `Entregas ${c.nombre}`))
 
@@ -238,6 +240,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
       ['TOTAL RECIBOS', ...cuadres.map((c) => c.recibos), total('recibos')],
       ['CASH', ...cuadres.map((c) => c.cash), total('cash')],
       ...debitos.map(fila),
+      ...tienda.map(fila),
       ...cancelados.map(fila),
       ...entregas.map(fila),
       ['ENTREGADO', ...cuadres.map((c) => c.entregado), total('entregado')],
@@ -293,7 +296,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
             ))}
             <td className="num">{usd(total('cash'))}</td>
           </tr>
-          {debitos.map((f) => (
+          {[...debitos, ...tienda].map((f) => (
             <Fila key={f.etiqueta} f={f} clase="deb" />
           ))}
           {cancelados.map((f) => (
@@ -389,6 +392,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       [],
       ['COMPROBACIÓN DE BOLSAS', ''],
       ['Efectivo del día (turnos cerrados)', comp.efectivo],
+      ...(comp.debitoTienda ? [['  Incluye débito de tienda', comp.debitoTienda]] : []),
       ['Total bolsas', comp.totalBolsas],
       ['Queda después de las bolsas', comp.queda],
       ['Lo que debería quedar (Ganancia Bodegón)', comp.deberia],
@@ -582,7 +586,10 @@ function Comprobacion({ c }: { c: ComprobacionBolsas }) {
       <table className="grid reporte comprobacion-tabla">
         <tbody>
           <tr>
-            <td>Efectivo del día (todos los turnos cerrados)</td>
+            <td>
+              Efectivo del día (todos los turnos cerrados)
+              {c.debitoTienda !== 0 && <small className="muted detalle">Incluye {usd(c.debitoTienda)} de débito de tienda</small>}
+            </td>
             <td className="num">{usd(c.efectivo)}</td>
           </tr>
           <tr>
