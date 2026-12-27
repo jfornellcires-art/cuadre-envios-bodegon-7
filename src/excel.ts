@@ -9,7 +9,7 @@ import {
   companiasVisibles,
   filasCuadreDiario,
   cuadreTurno,
-  depositoDelDia,
+  depositoCalculado,
   estadoCuadre,
   ETIQUETA_ESTADO,
   filasDia,
@@ -350,13 +350,22 @@ export function hojaDia(
       num(ganancia, { fontWeight: "bold" }),
     ],
     [
-      txt("DEPOSITO", {
+      txt("DEPOSITO DEL BODEGON (VALOR REAL)", {
         fontWeight: "bold",
         backgroundColor: AZUL,
         columnSpan: 2,
       }),
       null,
-      num(depositoDelDia(datos.companias, turnos, resumen), { fontWeight: "bold" }),
+      num(depositoCalculado(datos.companias, turnos, resumen).total, { fontWeight: "bold" }),
+    ],
+    [
+      txt("DEPOSITO DEL BODEGON", {
+        fontWeight: "bold",
+        backgroundColor: AZUL,
+        columnSpan: 2,
+      }),
+      null,
+      num(resumen?.deposito ?? 0, { fontWeight: "bold" }),
       txt(resumen?.depositoNumero ? `# ${resumen.depositoNumero}` : ""),
       txt(
         resumen?.depositoRegistrado
@@ -364,6 +373,7 @@ export function hojaDia(
           : "SIN REGISTRAR",
         { color: resumen?.depositoRegistrado ? "#15803D" : ROJO },
       ),
+      txt(resumen?.depositoNota ?? ""),
     ],
     [],
     [

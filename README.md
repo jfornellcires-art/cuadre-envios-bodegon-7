@@ -26,7 +26,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 - Recibos de una compañía = total entrado (cash + débito, con fee); cash cobrado = total − débito
 - Débito de tienda = un solo monto por turno, sin compañía; también se resta del cash que debe haber y sale como fila aparte en el Cuadre diario. No cambia el cash de las bolsas (OUT − débitos de la compañía)
 - Cash que debe haber = total − débitos − débito de tienda − entregas (el Total del portal ya viene sin cancelados; los cancelados son solo un dato); cash contado = efectivo contado − fondo
-- Depósito al Bodegón = Ganancia Bodegón (IN − OUT) + OUT de las compañías de OTROS (ese dinero no va en bolsas). Sale prellenado en DIA y se puede cambiar a mano; al registrarlo queda fijo
+- Depósito del Bodegón (Valor Real) = Ganancia Bodegón (IN − OUT) + OUT de las compañías de OTROS (ese dinero no va en bolsas); solo se ve. Debajo, el Depósito del Bodegón se escribe a mano con # de recibo y nota, y es el que se registra
 - Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)
 - Dicho de otra forma: la caja debe tener fondo + (total − débito) − entregas.

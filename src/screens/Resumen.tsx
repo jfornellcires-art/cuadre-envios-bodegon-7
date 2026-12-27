@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, depositoCalculado, depositoDelDia, depositoManual, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
@@ -355,8 +355,6 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const ganancia = r2(tE.profit + tO.profit) // = gananciaBodegon(), la misma del Panel de hoy
 
   const depCalc = depositoCalculado(datos.companias, turnos, resumen)
-  const deposito = depositoDelDia(datos.companias, turnos, resumen)
-  const depositoCambiado = depositoManual(resumen) && deposito !== depCalc.total
 
   const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
   const bolsas = bolsasDelDia(companias, turnos, resumen)
@@ -383,7 +381,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ...otros.map(fila),
       ['TOTAL OTROS', tO.in, tO.out, tO.profit],
       ['GANANCIA BODEGÓN', '', '', ganancia],
-      ['DEPÓSITO AL BODEGÓN', '', '', deposito, resumen.depositoNumero ?? '', resumen.depositoRegistrado ? `Registrado ${resumen.depositoRegistrado}` : 'Sin registrar'],
+      ['DEPÓSITO DEL BODEGÓN (VALOR REAL)', '', '', depCalc.total],
+      ['DEPÓSITO DEL BODEGÓN', '', '', resumen.deposito, resumen.depositoNumero ?? '', resumen.depositoRegistrado ? `Registrado ${resumen.depositoRegistrado}` : 'Sin registrar', resumen.depositoNota ?? ''],
       [],
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas', 'Registrada'],
       ...bolsas.map((b) => [
@@ -419,14 +418,28 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
           <dt>Ganancia Bodegón</dt>
           <dd>{usd(ganancia)}</dd>
         </div>
-        <div className={`caja-deposito ${resumen.depositoRegistrado ? 'registrado' : ''}`}>
-          <dt>Depósito al Bodegón</dt>
+        <div className="caja-deposito">
+          <dt>
+            Depósito del Bodegón
+            <br />
+            (Valor Real)
+          </dt>
+          <dd>{usd(depCalc.total)}</dd>
+          <dd className="nota-deposito">
+            Ganancia Bodegón {usd(depCalc.ganancia)} + OUT de Otros {usd(depCalc.outOtros)} = {usd(depCalc.total)}. El dinero
+            de Otros no va en bolsas, por eso se deposita aquí. Es final cuando estén escritos todos los OUT.
+          </dd>
+        </div>
+      </dl>
+      <dl className="resultado">
+        <div className={resumen.depositoRegistrado ? 'registrado' : undefined}>
+          <dt>Depósito del Bodegón</dt>
           <dd className="deposito">
             <MoneyInput
-              label="Depósito al Bodegón"
-              value={deposito}
+              label="Depósito del Bodegón"
+              value={resumen.deposito}
               disabled={!!resumen.depositoRegistrado}
-              onChange={(v) => guardar({ deposito: v, depositoManual: true })}
+              onChange={(v) => guardar({ deposito: v })}
             />
             <input
               className="recibo"
@@ -435,6 +448,14 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
               value={resumen.depositoNumero ?? ''}
               disabled={!!resumen.depositoRegistrado}
               onChange={(e) => guardar({ depositoNumero: e.target.value })}
+            />
+            <input
+              className="nota"
+              placeholder="Nota"
+              aria-label="Nota del depósito"
+              value={resumen.depositoNota ?? ''}
+              disabled={!!resumen.depositoRegistrado}
+              onChange={(e) => guardar({ depositoNota: e.target.value })}
             />
           </dd>
           <dd className="no-print registro">
@@ -446,23 +467,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
                 </button>
               </>
             ) : (
-              <button
-                className="primary"
-                disabled={!deposito}
-                // Se guarda el monto que se ve, para que no cambie si después cambia un OUT.
-                onClick={() => guardar({ deposito, depositoManual: true, depositoRegistrado: horaActual() })}
-              >
+              <button className="primary" disabled={!resumen.deposito} onClick={() => guardar({ depositoRegistrado: horaActual() })}>
                 Registrar depósito
-              </button>
-            )}
-          </dd>
-          <dd className="nota-deposito">
-            {depositoCambiado && <b>Debería ser {usd(depCalc.total)}. </b>}
-            Ganancia Bodegón {usd(depCalc.ganancia)} + OUT de Otros {usd(depCalc.outOtros)} = {usd(depCalc.total)}. El dinero
-            de Otros no va en bolsas, por eso se deposita aquí. Es final cuando estén escritos todos los OUT.
-            {depositoCambiado && !resumen.depositoRegistrado && (
-              <button className="link no-print" onClick={() => guardar({ deposito: 0, depositoManual: false })}>
-                Usar calculado {usd(depCalc.total)}
               </button>
             )}
           </dd>

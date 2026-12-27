@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cuadreTurno, depositoDelDia, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
+import { cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
 import { hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
 import { HORAS_EQUIPO_NUEVO, listarEquipos, type EquipoInfo } from '../store'
@@ -31,9 +31,10 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
   const recibos = r2(cuadres.reduce((a, x) => a + x.c.totalRecibos, 0))
   const diferencia = r2(cuadres.reduce((a, x) => a + x.c.diferencia, 0))
   const estado = estadoCuadre(diferencia)
-  // Depósito al Bodegón del día (se escribe y se registra en DIA).
+  // Depósito del Bodegón del día (se escribe y se registra en DIA).
   const resumen = datos.resumenes[fecha]
-  const deposito = depositoDelDia(datos.companias, turnos, resumen)
+  const deposito = resumen?.deposito ?? 0
+  const valorReal = depositoCalculado(datos.companias, turnos, resumen).total
   const ganancia = gananciaBodegon(datos.companias, turnos, resumen)
   const nombre = (id: string) => datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
   // Sobrante o faltante del día por operadora (suma de sus turnos).
@@ -97,7 +98,7 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
           className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : esHoy || turnos.length > 0 ? 'pendiente' : ''}`}
           onClick={() => ir('resumen/dia')}
         >
-          <span>Depósito al Bodegón</span>
+          <span>Depósito del Bodegón</span>
           <strong>{deposito ? usd(deposito) : '—'}</strong>
           <small>
             {resumen?.depositoNumero ? `# ${resumen.depositoNumero} · ` : ''}
@@ -107,6 +108,11 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
                 ? 'Sin turnos ese día'
                 : 'Pendiente · registrarlo en DIA'}
           </small>
+        </button>
+        <button className="tarjeta" onClick={() => ir('resumen/dia')}>
+          <span>Depósito del Bodegón (Valor Real)</span>
+          <strong>{usd(valorReal)}</strong>
+          <small>Ganancia + OUT de Otros</small>
         </button>
         <button className="tarjeta" onClick={() => ir('resumen/dia')}>
           <span>Ganancia Bodegón (IN − OUT)</span>
