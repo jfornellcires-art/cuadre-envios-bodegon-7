@@ -87,6 +87,22 @@ export const renombrarEquipo = (id: string, nombre: string) => api(`equipos/${id
 export const quitarEquipo = (id: string) => api(`equipos/${id}`, 'DELETE')
 export const generarCodigoEquipo = () => api<{ codigo: string; expira: number }>('equipos/codigo', 'POST')
 
+export interface Espacio {
+  /** Bytes que ocupa la base de datos. */
+  usado: number
+  /** Bytes que admite como máximo. */
+  limite: number
+}
+/** Parte del espacio (0 a 1) a partir de la cual se avisa en el Panel de hoy. */
+export const AVISO_ESPACIO = 0.9
+export const leerEspacio = () => api<Espacio>('espacio')
+export const espacioCasiLleno = (e: Espacio) => e.usado >= e.limite * AVISO_ESPACIO
+/** Ej. "12.3 MB de 500 MB (2.5%)". Se trunca, para no decir 90% antes de llegar. */
+export const textoEspacio = ({ usado, limite }: Espacio) => {
+  const trunc1 = (n: number) => (n < 0.1 ? 'menos de 0.1' : Math.floor(n * 10) / 10)
+  return `${trunc1(usado / 1e6)} MB de ${limite / 1e6} MB (${trunc1((usado / limite) * 100)}%)`
+}
+
 export const cambiarPin = (id: string, pin: string) => api('pin', 'PUT', { id, pin })
 
 export const importarRespaldo = (d: Datos) => api<{ turnos: number }>('importar', 'POST', d)

@@ -1,11 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { nuevoId } from "../money";
 import {
+  AVISO_ESPACIO,
   cambiarPin,
   datosV1,
   descargarRespaldo,
   importarRespaldo,
+  leerEspacio,
   olvidarV1,
+  textoEspacio,
+  type Espacio,
 } from "../store";
 import { ConfigDesarrollador } from "./AccesoDesarrollador";
 import type { Compania, Datos, Operadora } from "../types";
@@ -47,6 +51,33 @@ export function CambiarPin({ id }: { id: string }) {
       </button>
       {msg && <small>{msg}</small>}
     </span>
+  );
+}
+
+/** Cuánto ocupa la base de datos en la nube. */
+function EspacioUsado() {
+  const [espacio, setEspacio] = useState<Espacio | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    leerEspacio()
+      .then(setEspacio)
+      .catch(() => setError(true));
+  }, []);
+  return (
+    <p>
+      Espacio usado en la nube:{" "}
+      <strong>
+        {espacio
+          ? textoEspacio(espacio)
+          : error
+            ? "no se pudo leer"
+            : "leyendo…"}
+      </strong>
+      <br />
+      <small className="muted">
+        El Panel de hoy avisa al llegar al {AVISO_ESPACIO * 100}%.
+      </small>
+    </p>
   );
 }
 
@@ -362,6 +393,7 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
             Los datos se guardan en la nube. El respaldo es opcional, por si
             quiere una copia en su PC.
           </p>
+          <EspacioUsado />
           <div className="acciones">
             <button onClick={() => descargarRespaldo(datos)}>
               Descargar respaldo
