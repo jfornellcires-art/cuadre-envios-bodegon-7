@@ -19,6 +19,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
    - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
+   - *Espacio en la nube:* *PIN y respaldo* muestra cuánto ocupa la base de datos y el Panel de hoy avisa al llegar al 90% de 500 MB (el máximo por base en el plan gratis de Cloudflare; los 5 GB son el total de la cuenta).
 
 ### Fórmula del cuadre
 

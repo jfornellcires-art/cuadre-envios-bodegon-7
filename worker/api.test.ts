@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Json = Record<string, unknown>
 type Cab = { token?: string; equipo?: string }
 
+/** Tamaño de la base (bytes) que informa la imitación de D1. */
+let tamano = 0
+
 /** Imitación mínima de D1 sobre SQLite en memoria. */
 function d1() {
   const base = new DatabaseSync(':memory:')
@@ -13,7 +16,7 @@ function d1() {
       bind: (...a: (string | number)[]) => ((args = a), st),
       first: async () => base.prepare(sql).get(...args) ?? null,
       all: async () => ({ results: base.prepare(sql).all(...args) }),
-      run: async () => base.prepare(sql).run(...args),
+      run: async () => ({ ...base.prepare(sql).run(...args), meta: { size_after: tamano } }),
     }
     return st
   }
@@ -111,5 +114,18 @@ describe('acceso de desarrollador', () => {
     await pedir('DELETE', 'dev/pin', undefined, pc)
     expect((await pedir('GET', 'estado', undefined, { token })).status).toBe(403)
     expect((await entrarDev()).status).toBe(401)
+  })
+})
+
+describe('espacio de la base de datos', () => {
+  it('la encargada ve lo usado y el límite de 500 MB', async () => {
+    tamano = 450_000_000
+    expect((await pedir('GET', 'espacio', undefined, pc)).data).toEqual({ usado: 450_000_000, limite: 500_000_000 })
+  })
+
+  it('una operadora no puede verlo', async () => {
+    await pedir('PUT', 'config', { companias: [], operadoras: [{ id: 'o1', nombre: 'Ana', pin: '', activa: true }] }, pc)
+    const token = (await pedir('POST', 'login', { quien: 'o1', pin: '1234' }, pc)).data.token as string
+    expect((await pedir('GET', 'espacio', undefined, { equipo: pc.equipo, token })).status).toBe(403)
   })
 })

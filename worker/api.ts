@@ -29,6 +29,13 @@ const BLOQUEO_MS = 5 * 60 * 1000
 /** Autorizar una PC nueva con el PIN se hace desde internet: tras 5 fallos se bloquea 24 h (el código de 6 cifras sigue sirviendo). */
 const BLOQUEO_EQUIPO_MS = 24 * 60 * 60 * 1000
 
+/**
+ * Tamaño máximo de UNA base D1 en el plan gratis de Cloudflare: 500 MB (los 5 GB son el total de la cuenta).
+ * En el plan pagado son 10 GB: si se cambia de plan, cambiar este número.
+ * https://developers.cloudflare.com/d1/platform/limits/
+ */
+const LIMITE_BASE_BYTES = 500_000_000
+
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -370,6 +377,12 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   }
 
   if (!esAdmin) return error(403, 'Solo la encargada puede hacer esto')
+
+  // Espacio usado: D1 informa el tamaño de la base en cada consulta.
+  if (metodo === 'GET' && ruta === 'espacio') {
+    const { meta } = await db.prepare('SELECT 1').run()
+    return json({ usado: meta.size_after, limite: LIMITE_BASE_BYTES })
+  }
 
   if (metodo === 'GET' && ruta === 'dev') return json({ activo: !!(await leerConfig(db)).pinDev })
 

@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react'
 import { cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
 import { hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
-import { HORAS_EQUIPO_NUEVO, listarEquipos, type EquipoInfo } from '../store'
+import {
+  espacioCasiLleno,
+  HORAS_EQUIPO_NUEVO,
+  leerEspacio,
+  listarEquipos,
+  textoEspacio,
+  type EquipoInfo,
+  type Espacio,
+} from '../store'
 import type { Seccion } from '../Menu'
 
 interface Props {
@@ -24,6 +32,13 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
     listarEquipos()
       .then((r) => setNuevos(r.equipos.filter((e) => e.creado >= desde)))
       .catch(() => setNuevos([]))
+  }, [])
+  // Espacio de la base de datos, para avisar antes de que se llene.
+  const [espacio, setEspacio] = useState<Espacio | null>(null)
+  useEffect(() => {
+    leerEspacio()
+      .then(setEspacio)
+      .catch(() => setEspacio(null))
   }, [])
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
@@ -62,6 +77,15 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
         </label>
         {!esHoy && <button onClick={() => onDia(null)}>Volver a hoy</button>}
       </div>
+      {esHoy && espacio && espacioCasiLleno(espacio) && (
+        <div className="aviso-equipo aviso-espacio" role="alert">
+          <span>
+            ⚠️ <strong>Queda poco espacio para guardar datos:</strong> {textoEspacio(espacio)}. Si se llena, la app no
+            podrá guardar turnos nuevos. Avise al desarrollador.
+          </span>
+          <button onClick={() => ir('config/cuenta')}>Ver espacio</button>
+        </div>
+      )}
       {/* El aviso de equipos es de ahora mismo: no va en el panel de otro día. */}
       {esHoy && nuevos.map((e) => (
         <div key={e.id} className="aviso-equipo">
