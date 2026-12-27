@@ -12,12 +12,14 @@ interface Props {
   esAdmin?: boolean
   /** Mostrar solo los turnos de esta operadora ("Mis turnos"). */
   soloDe?: string
+  /** Abre filtrado en este día (viene del Panel de otro día). */
+  fechaInicial?: string | null
 }
 
-export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true, soloDe }: Props) {
+export function Historial({ datos, actualizar, soloAbiertos, esAdmin = true, soloDe, fechaInicial }: Props) {
   const [operadora, setOperadora] = useState('')
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
+  const [desde, setDesde] = useState(fechaInicial ?? '')
+  const [hasta, setHasta] = useState(fechaInicial ?? '')
   const [abiertoId, setAbiertoId] = useState<string | null>(null)
 
   const lista = datos.turnos

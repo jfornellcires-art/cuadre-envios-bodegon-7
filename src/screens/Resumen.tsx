@@ -11,6 +11,8 @@ interface Props {
   datos: Datos
   actualizar: (fn: (d: Datos) => Datos) => void
   vista: 'cuadre' | 'dia'
+  /** Día con el que abre (viene del Panel); si no, hoy. */
+  fechaInicial?: string | null
   /** Para ir a cerrar los turnos abiertos. */
   irAbiertos?: () => void
 }
@@ -25,8 +27,8 @@ interface Columna {
 const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno) =>
   r2(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0))
 
-export function Resumen({ datos, actualizar, vista, irAbiertos }: Props) {
-  const [fecha, setFecha] = useState(hoy())
+export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos }: Props) {
+  const [fecha, setFecha] = useState(fechaInicial ?? hoy())
   const [exportando, setExportando] = useState(false)
 
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)

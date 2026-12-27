@@ -14,7 +14,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    Los cancelados se escriben aparte. Al final escribe el efectivo contado. Ve en vivo si tiene
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
 3. **Encargada:** trabaja en una sola página con menú lateral (en el celular se abre con ☰):
-   - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día.
+   - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día. Con *Fecha* se ve el panel de un día anterior; las tarjetas abren ese mismo día.
    - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)*: imprimir, exportar CSV y
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
    - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
