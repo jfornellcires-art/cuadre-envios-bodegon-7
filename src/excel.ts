@@ -301,12 +301,13 @@ export function hojaDia(
   const total = (
     etq: string,
     x: { in: number; out: number; profit: number },
+    ultima: CellObject = vacio({ backgroundColor: AMARILLO }),
   ): Row => [
     txt(etq, { fontWeight: "bold", backgroundColor: AMARILLO }),
     num(x.in, AMARILLO_NEGRITA),
     num(x.out, AMARILLO_NEGRITA),
     num(x.profit, AMARILLO_NEGRITA),
-    vacio({ backgroundColor: AMARILLO }),
+    ultima,
   ];
   const nombre = (id: string) =>
     datos.companias.find((c) => c.id === id)?.nombre.toUpperCase() ?? "";
@@ -332,7 +333,18 @@ export function hojaDia(
       enc("OBSERVACIONES", { backgroundColor: LILA }),
     ],
     ...envios.map(filaDia),
-    total("TOTAL", tE),
+    // Débito de tienda del día en la casilla de observaciones del total (pedido del usuario).
+    // El rótulo va en el formato, así la celda sigue siendo un número.
+    total(
+      "TOTAL",
+      tE,
+      num(debitoTiendaDia(turnos), {
+        ...AMARILLO_NEGRITA,
+        textColor: ROJO,
+        align: "center",
+        format: '"DEBITO DE TIENDA:  "#,##0.00',
+      }),
+    ),
     [],
     [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("OBSERVACIONES", { backgroundColor: LILA })],
     ...otros.map(filaDia),
@@ -372,15 +384,6 @@ export function hojaDia(
         { color: resumen?.depositoRegistrado ? "#15803D" : ROJO },
       ),
       txt(resumen?.depositoNota ?? ""),
-    ],
-    [
-      txt("DEBITO DE TIENDA", {
-        fontWeight: "bold",
-        backgroundColor: AZUL,
-        columnSpan: 2,
-      }),
-      null,
-      num(debitoTiendaDia(turnos), { fontWeight: "bold" }),
     ],
     [],
     [
