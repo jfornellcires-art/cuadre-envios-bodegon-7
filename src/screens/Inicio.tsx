@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
+import { cuadreTurno, depositoDelDia, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
 import { hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
 import { HORAS_EQUIPO_NUEVO, listarEquipos, type EquipoInfo } from '../store'
@@ -29,7 +29,7 @@ export function Inicio({ datos, ir }: Props) {
   const estado = estadoCuadre(diferencia)
   // Depósito al Bodegón de hoy (se escribe y se registra en DIA).
   const resumen = datos.resumenes[fecha]
-  const deposito = resumen?.deposito ?? 0
+  const deposito = depositoDelDia(datos.companias, turnos, resumen)
   const ganancia = gananciaBodegon(datos.companias, turnos, resumen)
   const nombre = (id: string) => datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
   // Sobrante o faltante del día por operadora (suma de sus turnos de hoy).

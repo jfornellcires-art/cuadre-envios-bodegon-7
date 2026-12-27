@@ -216,6 +216,30 @@ export function gananciaBodegon(companias: Compania[], turnosDelDia: Turno[], re
   return totalesDia(filas).profit
 }
 
+export interface DepositoCalculado {
+  ganancia: number
+  /** OUT de las compañías de la tabla OTROS (tipo servicio): ese dinero no va en bolsas. */
+  outOtros: number
+  /** Lo que debería depositarse = ganancia + outOtros. */
+  total: number
+}
+
+/** Depósito al Bodegón que debería ser: Ganancia Bodegón + OUT de las compañías de OTROS. */
+export function depositoCalculado(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): DepositoCalculado {
+  const filas = filasDia(companiasVisibles(companias, turnosDelDia, resumen), turnosDelDia, resumen)
+  const ganancia = totalesDia(filas).profit
+  const outOtros = totalesDia(filas.filter((f) => f.compania.tipo === 'servicio')).out
+  return { ganancia, outOtros, total: r2(ganancia + outOtros) }
+}
+
+/** ¿El depósito se escribió a mano? Los depósitos viejos (sin la marca) con monto o registrados cuentan como escritos a mano. */
+export const depositoManual = (r: ResumenDia | undefined) => r?.depositoManual ?? !!(r?.deposito || r?.depositoRegistrado)
+
+/** Depósito que se muestra y se exporta. */
+export function depositoDelDia(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): number {
+  return resumen && depositoManual(resumen) ? resumen.deposito : depositoCalculado(companias, turnosDelDia, resumen).total
+}
+
 /** Compañías a mostrar: las activas y las desactivadas que tienen montos en estos turnos. */
 export function companiasVisibles(companias: Compania[], turnos: Turno[], resumen?: ResumenDia): Compania[] {
   return companias.filter(
