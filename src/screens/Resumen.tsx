@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, depositoCalculado, depositoDelDia, depositoManual, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
@@ -352,6 +352,10 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const tO = totalesDia(otros)
   const ganancia = r2(tE.profit + tO.profit) // = gananciaBodegon(), la misma del Panel de hoy
 
+  const depCalc = depositoCalculado(datos.companias, turnos, resumen)
+  const deposito = depositoDelDia(datos.companias, turnos, resumen)
+  const depositoCambiado = depositoManual(resumen) && deposito !== depCalc.total
+
   const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
   const bolsas = bolsasDelDia(companias, turnos, resumen)
   const esGuardada = (b: Bolsa) => resumen.bolsas.some((x) => x.id === b.id)
@@ -377,7 +381,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ...otros.map(fila),
       ['TOTAL OTROS', tO.in, tO.out, tO.profit],
       ['GANANCIA BODEGÓN', '', '', ganancia],
-      ['DEPÓSITO AL BODEGÓN', '', '', resumen.deposito, resumen.depositoNumero ?? '', resumen.depositoRegistrado ? `Registrado ${resumen.depositoRegistrado}` : 'Sin registrar'],
+      ['DEPÓSITO AL BODEGÓN', '', '', deposito, resumen.depositoNumero ?? '', resumen.depositoRegistrado ? `Registrado ${resumen.depositoRegistrado}` : 'Sin registrar'],
       [],
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas', 'Registrada'],
       ...bolsas.map((b) => [
@@ -413,14 +417,14 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
           <dt>Ganancia Bodegón</dt>
           <dd>{usd(ganancia)}</dd>
         </div>
-        <div className={resumen.depositoRegistrado ? 'registrado' : undefined}>
+        <div className={`caja-deposito ${resumen.depositoRegistrado ? 'registrado' : ''}`}>
           <dt>Depósito al Bodegón</dt>
           <dd className="deposito">
             <MoneyInput
               label="Depósito al Bodegón"
-              value={resumen.deposito}
+              value={deposito}
               disabled={!!resumen.depositoRegistrado}
-              onChange={(v) => guardar({ deposito: v })}
+              onChange={(v) => guardar({ deposito: v, depositoManual: true })}
             />
             <input
               className="recibo"
@@ -440,8 +444,23 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
                 </button>
               </>
             ) : (
-              <button className="primary" disabled={!resumen.deposito} onClick={() => guardar({ depositoRegistrado: horaActual() })}>
+              <button
+                className="primary"
+                disabled={!deposito}
+                // Se guarda el monto que se ve, para que no cambie si después cambia un OUT.
+                onClick={() => guardar({ deposito, depositoManual: true, depositoRegistrado: horaActual() })}
+              >
                 Registrar depósito
+              </button>
+            )}
+          </dd>
+          <dd className="nota-deposito">
+            {depositoCambiado && <b>Debería ser {usd(depCalc.total)}. </b>}
+            Ganancia Bodegón {usd(depCalc.ganancia)} + OUT de Otros {usd(depCalc.outOtros)} = {usd(depCalc.total)}. El dinero
+            de Otros no va en bolsas, por eso se deposita aquí. Es final cuando estén escritos todos los OUT.
+            {depositoCambiado && !resumen.depositoRegistrado && (
+              <button className="link no-print" onClick={() => guardar({ deposito: 0, depositoManual: false })}>
+                Usar calculado {usd(depCalc.total)}
               </button>
             )}
           </dd>

@@ -9,6 +9,7 @@ import {
   companiasVisibles,
   filasCuadreDiario,
   cuadreTurno,
+  depositoDelDia,
   estadoCuadre,
   ETIQUETA_ESTADO,
   filasDia,
@@ -355,7 +356,7 @@ export function hojaDia(
         columnSpan: 2,
       }),
       null,
-      num(resumen?.deposito ?? 0, { fontWeight: "bold" }),
+      num(depositoDelDia(datos.companias, turnos, resumen), { fontWeight: "bold" }),
       txt(resumen?.depositoNumero ? `# ${resumen.depositoNumero}` : ""),
       txt(
         resumen?.depositoRegistrado

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, depositoDelDia } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -305,5 +305,21 @@ describe('gananciaBodegon (Panel de hoy)', () => {
     const t = turno({ fecha: '2026-12-21', lineas: { intermex: { recibos: 2907, debitos: 0, cancelados: 0 }, ria: { recibos: 1000, debitos: 0, cancelados: 0 } } })
     const r: ResumenDia = { fecha: '2026-12-21', out: { intermex: 2850, ria: 950 }, deposito: 0, bolsas: [] }
     expect(gananciaBodegon(COMPANIAS_INICIALES, [t], r)).toBe(107)
+  })
+})
+
+describe('depósito al Bodegón', () => {
+  const t = turno({ lineas: { intermex: { recibos: 1000, debitos: 0, cancelados: 0 }, boss: { recibos: 200, debitos: 0, cancelados: 0 } } })
+  const r: ResumenDia = { fecha: t.fecha, out: { intermex: 950, boss: 180 }, deposito: 0, bolsas: [] }
+  const dep = (x: Partial<ResumenDia>) => depositoDelDia(COMPANIAS_INICIALES, [t], { ...r, ...x })
+
+  it('es la ganancia más el OUT de las compañías de Otros', () => {
+    expect(depositoCalculado(COMPANIAS_INICIALES, [t], r)).toEqual({ ganancia: 70, outOtros: 180, total: 250 })
+    expect(dep({})).toBe(250)
+  })
+  it('respeta lo escrito a mano y los depósitos viejos con monto', () => {
+    expect(dep({ deposito: 240 })).toBe(240)
+    expect(dep({ deposito: 0, depositoManual: true })).toBe(0)
+    expect(dep({ deposito: 0, depositoManual: false })).toBe(250)
   })
 })
