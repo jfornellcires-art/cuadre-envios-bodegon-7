@@ -55,6 +55,9 @@ export function cuadreTurno(t: Turno): CuadreTurno {
   }
 }
 
+/** Suma del débito de tienda de los turnos del día. */
+export const debitoTiendaDia = (turnosDelDia: Turno[]) => r2(turnosDelDia.reduce((a, t) => a + (t.debitoTienda || 0), 0))
+
 export type EstadoCuadre = 'cuadrado' | 'sobrante' | 'faltante'
 
 export function estadoCuadre(diferencia: number): EstadoCuadre {
@@ -73,6 +76,7 @@ export interface FilaDia {
   in: number
   out: number
   profit: number
+  observacion: string
 }
 
 /** Vista "DIA": IN = recibos del día, OUT lo escribe la encargada, PROFIT = IN − OUT. */
@@ -85,7 +89,7 @@ export function filasDia(
     let entrada = 0
     for (const t of turnosDelDia) entrada += linea(t, compania.id).recibos || 0
     const out = resumen?.out[compania.id] ?? 0
-    return { compania, in: r2(entrada), out: r2(out), profit: r2(entrada - out) }
+    return { compania, in: r2(entrada), out: r2(out), profit: r2(entrada - out), observacion: resumen?.observaciones?.[compania.id] ?? '' }
   })
 }
 
@@ -232,7 +236,7 @@ export function depositoCalculado(companias: Compania[], turnosDelDia: Turno[], 
   return { ganancia, outOtros, total: r2(ganancia + outOtros) }
 }
 
-/** Compañías a mostrar: las activas y las desactivadas que tienen montos en estos turnos. */
+/** Compañías a mostrar: las activas y las desactivadas que tienen montos (u observación) ese día. */
 export function companiasVisibles(companias: Compania[], turnos: Turno[], resumen?: ResumenDia): Compania[] {
   return companias.filter(
     (c) =>
@@ -241,7 +245,8 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
         const l = t.lineas[c.id]
         return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
       }) ||
-      !!resumen?.out[c.id],
+      !!resumen?.out[c.id] ||
+      !!resumen?.observaciones?.[c.id],
   )
 }
 

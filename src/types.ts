@@ -63,6 +63,8 @@ export interface Bolsa {
 export interface ResumenDia {
   fecha: string
   out: Record<string, number>
+  /** Observación a mano por compañía (tabla IN / OUT / PROFIT). */
+  observaciones?: Record<string, string>
   /** Depósito del Bodegón escrito a mano (el que se registra). El Valor Real se calcula aparte. */
   deposito: number
   /** Nota a mano del depósito. */

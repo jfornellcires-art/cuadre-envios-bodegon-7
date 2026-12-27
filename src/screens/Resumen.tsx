@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, debitoTiendaDia, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
@@ -125,17 +125,19 @@ interface TablaDiaProps {
   filas: FilaDia[]
   t: ReturnType<typeof totalesDia>
   setOut: (id: string, v: number) => void
+  setObservacion: (id: string, v: string) => void
 }
 
-function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
+function TablaDia({ titulo, filas, t, setOut, setObservacion }: TablaDiaProps) {
   return (
-    <table className="grid reporte">
+    <table className="grid reporte dia">
       <thead>
         <tr>
           <th>{titulo}</th>
           <th>IN</th>
           <th>OUT</th>
           <th>PROFIT</th>
+          <th>Observaciones</th>
         </tr>
       </thead>
       <tbody>
@@ -147,6 +149,16 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
               <MoneyInput label={`OUT ${f.compania.nombre}`} value={f.out} onChange={(v) => setOut(f.compania.id, v)} />
             </td>
             <td className="num">{usd(f.profit)}</td>
+            <td className="obs">
+              <input
+                className="no-print"
+                aria-label={`Observaciones ${f.compania.nombre}`}
+                value={f.observacion}
+                onChange={(e) => setObservacion(f.compania.id, e.target.value)}
+              />
+              {/* Al imprimir sale el texto completo, no cortado por la casilla. */}
+              <span className="solo-print">{f.observacion}</span>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -156,6 +168,7 @@ function TablaDia({ titulo, filas, t, setOut }: TablaDiaProps) {
           <th className="num">{usd(t.in)}</th>
           <th className="num">{usd(t.out)}</th>
           <th className="num">{usd(t.profit)}</th>
+          <th></th>
         </tr>
       </tfoot>
     </table>
@@ -357,6 +370,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const depCalc = depositoCalculado(datos.companias, turnos, resumen)
 
   const setOut = (id: string, v: number) => guardar({ out: { ...resumen.out, [id]: v } })
+  const setObservacion = (id: string, v: string) => guardar({ observaciones: { ...resumen.observaciones, [id]: v } })
   const bolsas = bolsasDelDia(companias, turnos, resumen)
   const esGuardada = (b: Bolsa) => resumen.bolsas.some((x) => x.id === b.id)
   const setBolsas = (lista: Bolsa[]) => guardar({ bolsas: lista })
@@ -373,9 +387,9 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   const comp = comprobarBolsas(companias, turnos, resumen)
 
   const exportar = () => {
-    const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit]
+    const fila = (f: FilaDia) => [f.compania.nombre, f.in, f.out, f.profit, f.observacion]
     descargarCSV(`dia-${fecha}.csv`, [
-      ['Compañía', 'IN', 'OUT', 'PROFIT'],
+      ['Compañía', 'IN', 'OUT', 'PROFIT', 'Observaciones'],
       ...envios.map(fila),
       ['TOTAL ENVÍOS', tE.in, tE.out, tE.profit],
       ...otros.map(fila),
@@ -383,6 +397,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
       ['GANANCIA BODEGÓN', '', '', ganancia],
       ['DEPÓSITO DEL BODEGÓN (VALOR REAL)', '', '', depCalc.total],
       ['DEPÓSITO DEL BODEGÓN', '', '', resumen.deposito, resumen.depositoNumero ?? '', resumen.depositoRegistrado ? `Registrado ${resumen.depositoRegistrado}` : 'Sin registrar', resumen.depositoNota ?? ''],
+      ['DÉBITO DE TIENDA', '', '', debitoTiendaDia(turnos)],
       [],
       ['Bolsa: compañía', 'Cash', '# bolsa', 'Contó', 'Verificado', 'Notas', 'Registrada'],
       ...bolsas.map((b) => [
@@ -410,8 +425,8 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
     <>
       <h3 className="print-title">DIA · {fecha}</h3>
       <p className="hint no-print">IN sale de los recibos de las operadoras. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
-      <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} />
-      <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} />
+      <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} setObservacion={setObservacion} />
+      <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} setObservacion={setObservacion} />
 
       <dl className="resultado">
         <div className="estado sobrante">

@@ -9,6 +9,7 @@ import {
   companiasVisibles,
   filasCuadreDiario,
   cuadreTurno,
+  debitoTiendaDia,
   depositoCalculado,
   estadoCuadre,
   ETIQUETA_ESTADO,
@@ -199,14 +200,11 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "debitos")),
       ),
     ),
-    ...(cuadres.some((c) => c.tienda !== 0)
-      ? [
-          fila(
-            nombreCo("DEBITO DE TIENDA", { textColor: ROJO }),
-            cuadres.map((c) => c.tienda),
-          ),
-        ]
-      : []),
+    // Sale siempre, aunque esté en cero.
+    fila(
+      nombreCo("DEBITO DE TIENDA", { textColor: ROJO }),
+      cuadres.map((c) => c.tienda),
+    ),
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
       cuadres.map((c) => r2(c.cash + c.debitos + c.tienda)),
@@ -298,7 +296,7 @@ export function hojaDia(
     num(f.in),
     num(f.out),
     num(f.profit, { fontWeight: "bold" }),
-    vacio(),
+    f.observacion ? txt(f.observacion, { wrap: true }) : vacio(),
   ];
   const total = (
     etq: string,
@@ -336,7 +334,7 @@ export function hojaDia(
     ...envios.map(filaDia),
     total("TOTAL", tE),
     [],
-    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("#")],
+    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("OBSERVACIONES", { backgroundColor: LILA })],
     ...otros.map(filaDia),
     total("TOTAL", tO),
     [],
@@ -375,6 +373,15 @@ export function hojaDia(
       ),
       txt(resumen?.depositoNota ?? ""),
     ],
+    [
+      txt("DEBITO DE TIENDA", {
+        fontWeight: "bold",
+        backgroundColor: AZUL,
+        columnSpan: 2,
+      }),
+      null,
+      num(debitoTiendaDia(turnos), { fontWeight: "bold" }),
+    ],
     [],
     [
       enc("COMPANY", { backgroundColor: LILA }),
@@ -410,7 +417,7 @@ export function hojaDia(
       { width: 14 },
       { width: 14 },
       { width: 14 },
-      { width: 18 },
+      { width: 34 },
       { width: 24 },
       { width: 16 },
     ],

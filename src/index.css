@@ -60,10 +60,11 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .estado.cuadrado { color: var(--azul); }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .abrir { display: grid; gap: 12px; max-width: 420px; }
-.print-title { display: none; }
+.print-title, .solo-print { display: none; }
 @media print {
   .no-print { display: none !important; }
   .print-title { display: block; }
+  .solo-print { display: inline; }
   body, :root { background: #fff; }
   .card { border: none; padding: 0; }
   input { border: none; padding: 0; text-align: right; }
@@ -209,3 +210,7 @@ button.bolsa-calc {
 .grid.bolsas input:not([type='checkbox']):not(.num) { width: 100%; min-width: 80px; max-width: 160px; }
 .fondo-fijo { display: grid; gap: 4px; font-size: 0.9rem; }
 .fondo-fijo strong { font-size: 1.1em; padding: 6px 0; }
+
+/* DIA: observaciones por compañía */
+.dia td.obs { min-width: 180px; white-space: normal; }
+.dia td.obs input { width: 100%; box-sizing: border-box; }

@@ -15,7 +15,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
 3. **Encargada:** trabaja en una sola página con menú lateral (en el celular se abre con ☰):
    - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día. Con *Fecha* se ve el panel de un día anterior; las tarjetas abren ese mismo día.
-   - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)*: imprimir, exportar CSV y
+   - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)* (con una casilla de observaciones por compañía): imprimir, exportar CSV y
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
    - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
@@ -25,7 +25,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 
 - Cash = efectivo contado − fondo inicial
 - Recibos de una compañía = total entrado (cash + débito, con fee); cash cobrado = total − débito
-- Débito de tienda = un solo monto por turno, sin compañía; también se resta del cash que debe haber y sale como fila aparte en el Cuadre diario. No cambia el cash de las bolsas (OUT − débitos de la compañía)
+- Débito de tienda = un solo monto por turno, sin compañía; también se resta del cash que debe haber y sale como fila aparte en el Cuadre diario. En el Excel sale siempre (aunque sea 0): por turno en CUADRE DIARIO y el total del día en DIA. No cambia el cash de las bolsas (OUT − débitos de la compañía)
 - Cash que debe haber = total − débitos − débito de tienda − entregas (el Total del portal ya viene sin cancelados; los cancelados son solo un dato); cash contado = efectivo contado − fondo
 - Depósito del Bodegón (Valor Real) = Ganancia Bodegón (IN − OUT) + OUT de las compañías de OTROS (ese dinero no va en bolsas); solo se ve. Debajo, el Depósito del Bodegón se escribe a mano con # de recibo y nota, y es el que se registra
 - Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
