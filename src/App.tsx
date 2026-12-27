@@ -21,6 +21,8 @@ export default function App() {
     useNube()
   const [seccion, setSeccion] = useState<Seccion | null>(leerSeccion)
   const [menuAbierto, setMenuAbierto] = useState(false)
+  // Día que se ve en el Panel; null = hoy. Vive aquí para que el botón Atrás vuelva al mismo día.
+  const [diaPanel, setDiaPanel] = useState<string | null>(null)
   // ¿Este equipo está autorizado? null = verificando.
   const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
   // Se abrió la entrada del desarrollador (con su PIN, desde cualquier equipo).
@@ -46,6 +48,12 @@ export default function App() {
     window.location.hash = s
     setSeccion(s)
     setMenuAbierto(false)
+  }
+
+  /** Desde el menú siempre se empieza en hoy; desde el Panel se conserva el día que se está viendo. */
+  const irDesdeMenu = (s: Seccion) => {
+    setDiaPanel(null)
+    ir(s)
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
@@ -126,9 +134,9 @@ export default function App() {
 
       {equipoOk && !cargando && datos && sesion && (
         <div className="cuerpo">
-          <Menu vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={ir} onCerrar={() => setMenuAbierto(false)} />
+          <Menu vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={irDesdeMenu} onCerrar={() => setMenuAbierto(false)} />
           <main>
-            <h2 className="titulo-seccion no-print">{tituloDe(actual)}</h2>
+            <h2 className="titulo-seccion no-print">{actual === 'inicio' && diaPanel ? 'Panel del día' : tituloDe(actual)}</h2>
             {pidePin && <PinEncargada onDesbloquear={desbloquear} />}
             {base && actual === 'turno/mio' && (
               <MiTurno datos={datos} operadoraId={base} actualizar={actualizar} esAdmin={esAdmin} />
@@ -143,15 +151,23 @@ export default function App() {
               </div>
             )}
             {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
-            {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} />}
+            {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} dia={diaPanel} onDia={setDiaPanel} />}
             {esAdmin && actual === 'resumen/cuadre' && (
-              <Resumen datos={datos} actualizar={actualizar} vista="cuadre" irAbiertos={() => ir('turnos/abiertos')} />
+              <Resumen
+                datos={datos}
+                actualizar={actualizar}
+                vista="cuadre"
+                fechaInicial={diaPanel}
+                irAbiertos={() => ir('turnos/abiertos')}
+              />
             )}
-            {esAdmin && actual === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" />}
+            {esAdmin && actual === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} />}
             {esAdmin && actual === 'turnos/abiertos' && (
               <Historial key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />
             )}
-            {esAdmin && actual === 'turnos/historial' && <Historial key="historial" datos={datos} actualizar={actualizar} />}
+            {esAdmin && actual === 'turnos/historial' && (
+              <Historial key="historial" datos={datos} actualizar={actualizar} fechaInicial={diaPanel} />
+            )}
             {esAdmin && actual === 'config/operadoras' && (
               <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="operadoras" />
             )}

@@ -8,11 +8,15 @@ import type { Seccion } from '../Menu'
 interface Props {
   datos: Datos
   ir: (s: Seccion) => void
+  /** Día que se está viendo; null = hoy (y sigue siendo hoy al pasar la medianoche). */
+  dia: string | null
+  onDia: (dia: string | null) => void
 }
 
-/** Panel de la encargada: cómo va el día de hoy, de un vistazo. */
-export function Inicio({ datos, ir }: Props) {
-  const fecha = hoy()
+/** Panel de la encargada: cómo va el día de hoy (o cómo quedó otro día), de un vistazo. */
+export function Inicio({ datos, ir, dia, onDia }: Props) {
+  const fecha = dia ?? hoy()
+  const esHoy = fecha === hoy()
   // Equipos autorizados hace poco, para que la encargada se entere.
   const [nuevos, setNuevos] = useState<EquipoInfo[]>([])
   useEffect(() => {
@@ -27,12 +31,12 @@ export function Inicio({ datos, ir }: Props) {
   const recibos = r2(cuadres.reduce((a, x) => a + x.c.totalRecibos, 0))
   const diferencia = r2(cuadres.reduce((a, x) => a + x.c.diferencia, 0))
   const estado = estadoCuadre(diferencia)
-  // Depósito al Bodegón de hoy (se escribe y se registra en DIA).
+  // Depósito al Bodegón del día (se escribe y se registra en DIA).
   const resumen = datos.resumenes[fecha]
   const deposito = depositoDelDia(datos.companias, turnos, resumen)
   const ganancia = gananciaBodegon(datos.companias, turnos, resumen)
   const nombre = (id: string) => datos.operadoras.find((o) => o.id === id)?.nombre ?? '¿?'
-  // Sobrante o faltante del día por operadora (suma de sus turnos de hoy).
+  // Sobrante o faltante del día por operadora (suma de sus turnos).
   const porOperadora = [...new Set(turnos.map((t) => t.operadoraId))].map((id) => {
     const suyos = cuadres.filter((x) => x.t.operadoraId === id)
     return {
@@ -45,7 +49,20 @@ export function Inicio({ datos, ir }: Props) {
 
   return (
     <>
-      {nuevos.map((e) => (
+      <div className="filtros no-print">
+        <label>
+          Fecha{' '}
+          <input
+            type="date"
+            value={fecha}
+            max={hoy()}
+            onChange={(e) => onDia(e.target.value && e.target.value !== hoy() ? e.target.value : null)}
+          />
+        </label>
+        {!esHoy && <button onClick={() => onDia(null)}>Volver a hoy</button>}
+      </div>
+      {/* El aviso de equipos es de ahora mismo: no va en el panel de otro día. */}
+      {esHoy && nuevos.map((e) => (
         <div key={e.id} className="aviso-equipo">
           <span>
             🔔 Equipo nuevo autorizado: <strong>{e.nombre}</strong>
@@ -62,7 +79,7 @@ export function Inicio({ datos, ir }: Props) {
           <strong>{abiertos.length}</strong>
         </button>
         <button className="tarjeta" onClick={() => ir('resumen/cuadre')}>
-          <span>Recibos de hoy</span>
+          <span>{esHoy ? 'Recibos de hoy' : 'Recibos del día'}</span>
           <strong>{usd(recibos)}</strong>
         </button>
         <button className={`tarjeta estado ${estado}`} onClick={() => ir('resumen/cuadre')}>
@@ -70,14 +87,14 @@ export function Inicio({ datos, ir }: Props) {
           <strong>{usd(Math.abs(diferencia))}</strong>
         </button>
         <button className="tarjeta" onClick={() => ir('turnos/historial')}>
-          <span>Turnos de hoy</span>
+          <span>{esHoy ? 'Turnos de hoy' : 'Turnos del día'}</span>
           <strong>{turnos.length}</strong>
         </button>
       </div>
 
       <div className="tarjetas">
         <button
-          className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : 'pendiente'}`}
+          className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : esHoy || turnos.length > 0 ? 'pendiente' : ''}`}
           onClick={() => ir('resumen/dia')}
         >
           <span>Depósito al Bodegón</span>
@@ -86,7 +103,9 @@ export function Inicio({ datos, ir }: Props) {
             {resumen?.depositoNumero ? `# ${resumen.depositoNumero} · ` : ''}
             {resumen?.depositoRegistrado
               ? `✅ Registrado ${resumen.depositoRegistrado}`
-              : 'Pendiente · registrarlo en DIA'}
+              : !esHoy && turnos.length === 0
+                ? 'Sin turnos ese día'
+                : 'Pendiente · registrarlo en DIA'}
           </small>
         </button>
         <button className="tarjeta" onClick={() => ir('resumen/dia')}>
@@ -119,9 +138,9 @@ export function Inicio({ datos, ir }: Props) {
       )}
 
       <div className="card">
-        <h2>Hoy, {fecha}</h2>
+        <h2>{esHoy ? 'Hoy' : 'Día'}, {fecha}</h2>
         {turnos.length === 0 ? (
-          <p className="muted">Todavía no hay turnos hoy.</p>
+          <p className="muted">{esHoy ? 'Todavía no hay turnos hoy.' : `No hay turnos para ${fecha}.`}</p>
         ) : (
           <table className="grid">
             <thead>
