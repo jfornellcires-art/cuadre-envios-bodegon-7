@@ -103,7 +103,7 @@ describe('Excel del cierre', () => {
       },
     }
     const filas = filasDe(hojasCierre(d, '2026-12-19')[1])
-    expect(filas.find((f) => f[0] === 'DEPOSITO DEL BODEGON')?.slice(3)).toEqual(['# R-55', 'REGISTRADO 09:10 p. m.', 'Faltó cambio'])
+    expect(filas.find((f) => f[0] === 'DEPOSITO DEL BODEGON')?.slice(3)).toEqual(['# R-55', 'REGISTRADO 09:10 p. m.', null, 'Faltó cambio'])
     expect(filas.find((f) => f[0] === 'INTERMEX' && f[2] === 'DC 11317330')?.[6]).toBe('09:05 p. m.')
     expect(filas.some((f) => f[0] === 'COMPROBACION DE BOLSAS')).toBe(true)
     expect(filas.some((f) => f[0] === 'QUEDA DESPUES DE LAS BOLSAS')).toBe(true)

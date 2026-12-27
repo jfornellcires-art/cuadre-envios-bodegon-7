@@ -288,6 +288,22 @@ export function hojaDia(
   const tO = totalesDia(otros);
   const ganancia = r2(tE.profit + tO.profit);
   const t = tituloFecha(fecha);
+  // OBSERVACIONES ocupa dos columnas (E y F) para que VERIFY, en la tabla de bolsas, sea angosta.
+  // Excel no ajusta solo el alto de celdas combinadas, por eso se calcula.
+  const observacion = (texto: string): Row => [
+    texto
+      ? txt(texto, {
+          columnSpan: 2,
+          wrap: true,
+          height: 15 * Math.ceil(texto.length / 40),
+        })
+      : vacio({ columnSpan: 2 }),
+    null,
+  ];
+  const encObservaciones: Row = [
+    enc("OBSERVACIONES", { backgroundColor: LILA, columnSpan: 2 }),
+    null,
+  ];
   const filaDia = (f: FilaDia): Row => [
     txt(f.compania.nombre.toUpperCase(), {
       fontWeight: "bold",
@@ -296,18 +312,19 @@ export function hojaDia(
     num(f.in),
     num(f.out),
     num(f.profit, { fontWeight: "bold" }),
-    f.observacion ? txt(f.observacion, { wrap: true }) : vacio(),
+    ...observacion(f.observacion),
   ];
   const total = (
     etq: string,
     x: { in: number; out: number; profit: number },
-    ultima: CellObject = vacio({ backgroundColor: AMARILLO }),
+    ultima: CellObject = vacio({ backgroundColor: AMARILLO, columnSpan: 2 }),
   ): Row => [
     txt(etq, { fontWeight: "bold", backgroundColor: AMARILLO }),
     num(x.in, AMARILLO_NEGRITA),
     num(x.out, AMARILLO_NEGRITA),
     num(x.profit, AMARILLO_NEGRITA),
     ultima,
+    null,
   ];
   const nombre = (id: string) =>
     datos.companias.find((c) => c.id === id)?.nombre.toUpperCase() ?? "";
@@ -319,8 +336,9 @@ export function hojaDia(
         fontWeight: "bold",
         fontSize: 14,
         align: "center",
-        columnSpan: 4,
+        columnSpan: 5,
       }),
+      null,
       null,
       null,
       null,
@@ -330,7 +348,7 @@ export function hojaDia(
       enc("IN"),
       enc("OUT"),
       enc("PROFIT"),
-      enc("OBSERVACIONES", { backgroundColor: LILA }),
+      ...encObservaciones,
     ],
     ...envios.map(filaDia),
     // Débito de tienda del día en la casilla de observaciones del total (pedido del usuario).
@@ -342,11 +360,12 @@ export function hojaDia(
         ...AMARILLO_NEGRITA,
         textColor: ROJO,
         align: "center",
+        columnSpan: 2,
         format: '"DEBITO DE TIENDA:  "#,##0.00',
       }),
     ),
     [],
-    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("OBSERVACIONES", { backgroundColor: LILA })],
+    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), ...encObservaciones],
     ...otros.map(filaDia),
     total("TOTAL", tO),
     [],
@@ -381,8 +400,12 @@ export function hojaDia(
         resumen?.depositoRegistrado
           ? `REGISTRADO ${resumen.depositoRegistrado}`
           : "SIN REGISTRAR",
-        { color: resumen?.depositoRegistrado ? "#15803D" : ROJO },
+        {
+          color: resumen?.depositoRegistrado ? "#15803D" : ROJO,
+          columnSpan: 2,
+        },
       ),
+      null,
       txt(resumen?.depositoNota ?? ""),
     ],
     [],
@@ -420,7 +443,7 @@ export function hojaDia(
       { width: 14 },
       { width: 14 },
       { width: 14 },
-      { width: 34 },
+      { width: 11 },
       { width: 24 },
       { width: 16 },
     ],
