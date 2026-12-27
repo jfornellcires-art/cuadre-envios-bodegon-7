@@ -9,6 +9,7 @@ import {
   companiasVisibles,
   filasCuadreDiario,
   cuadreTurno,
+  debitoTiendaDia,
   depositoCalculado,
   estadoCuadre,
   ETIQUETA_ESTADO,
@@ -199,14 +200,11 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "debitos")),
       ),
     ),
-    ...(cuadres.some((c) => c.tienda !== 0)
-      ? [
-          fila(
-            nombreCo("DEBITO DE TIENDA", { textColor: ROJO }),
-            cuadres.map((c) => c.tienda),
-          ),
-        ]
-      : []),
+    // Sale siempre, aunque esté en cero.
+    fila(
+      nombreCo("DEBITO DE TIENDA", { textColor: ROJO }),
+      cuadres.map((c) => c.tienda),
+    ),
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
       cuadres.map((c) => r2(c.cash + c.debitos + c.tienda)),
@@ -298,17 +296,18 @@ export function hojaDia(
     num(f.in),
     num(f.out),
     num(f.profit, { fontWeight: "bold" }),
-    vacio(),
+    f.observacion ? txt(f.observacion, { wrap: true }) : vacio(),
   ];
   const total = (
     etq: string,
     x: { in: number; out: number; profit: number },
+    ultima: CellObject = vacio({ backgroundColor: AMARILLO }),
   ): Row => [
     txt(etq, { fontWeight: "bold", backgroundColor: AMARILLO }),
     num(x.in, AMARILLO_NEGRITA),
     num(x.out, AMARILLO_NEGRITA),
     num(x.profit, AMARILLO_NEGRITA),
-    vacio({ backgroundColor: AMARILLO }),
+    ultima,
   ];
   const nombre = (id: string) =>
     datos.companias.find((c) => c.id === id)?.nombre.toUpperCase() ?? "";
@@ -334,9 +333,20 @@ export function hojaDia(
       enc("OBSERVACIONES", { backgroundColor: LILA }),
     ],
     ...envios.map(filaDia),
-    total("TOTAL", tE),
+    // Débito de tienda del día en la casilla de observaciones del total (pedido del usuario).
+    // El rótulo va en el formato, así la celda sigue siendo un número.
+    total(
+      "TOTAL",
+      tE,
+      num(debitoTiendaDia(turnos), {
+        ...AMARILLO_NEGRITA,
+        textColor: ROJO,
+        align: "center",
+        format: '"DEBITO DE TIENDA:  "#,##0.00',
+      }),
+    ),
     [],
-    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("#")],
+    [enc("OTROS"), enc("IN"), enc("OUT"), enc("PROFIT"), enc("OBSERVACIONES", { backgroundColor: LILA })],
     ...otros.map(filaDia),
     total("TOTAL", tO),
     [],
@@ -410,7 +420,7 @@ export function hojaDia(
       { width: 14 },
       { width: 14 },
       { width: 14 },
-      { width: 18 },
+      { width: 34 },
       { width: 24 },
       { width: 16 },
     ],

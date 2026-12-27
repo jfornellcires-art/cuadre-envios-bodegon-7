@@ -74,6 +74,26 @@ describe('Excel del cierre', () => {
     expect(filas.find((f) => f[0] === 'DEPOSITO DEL BODEGON (VALOR REAL)')?.[2]).toBe(7330.42)
   })
 
+  it('pone en DIA la observación de cada compañía y el débito de tienda del día', () => {
+    const r = datosEjemplo.resumenes['2026-12-19']
+    const d = {
+      ...datosEjemplo,
+      turnos: [{ ...turnoYanet, debitoTienda: 100 }, { ...turnoYanet, id: 't2', lineas: {}, debitoTienda: 25.5 }],
+      resumenes: { '2026-12-19': { ...r, observaciones: { intermex: 'Falta un recibo', boss: 'Pagado' } } },
+    }
+    const filas = filasDe(hojasCierre(d, '2026-12-19')[1])
+    expect(filas.find((f) => f[0] === 'INTERMEX')?.[4]).toBe('Falta un recibo')
+    expect(filas.find((f) => f[0] === 'BOSS')?.[4]).toBe('Pagado')
+    // Va en la casilla de observaciones de la fila TOTAL de las compañías de envío.
+    expect(filas.find((f) => f[0] === 'TOTAL')?.[4]).toBe(125.5)
+  })
+
+  it('muestra el débito de tienda en las dos pestañas aunque sea cero', () => {
+    const [cuadre, dia] = hojasCierre(datosEjemplo, '2026-12-19').map(filasDe)
+    expect(cuadre.find((f) => f[0] === 'DEBITO DE TIENDA')?.[1]).toBe(0)
+    expect(dia.find((f) => f[0] === 'TOTAL')?.[4]).toBe(0)
+  })
+
   it('pone en DIA el registro de bolsas y depósito y la comprobación', () => {
     const r = datosEjemplo.resumenes['2026-12-19']
     const d = {
