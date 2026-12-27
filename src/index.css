@@ -191,16 +191,16 @@ button.bolsa-calc {
 .grid tr.registrada td { background: #ecfdf3; }
 .registro { white-space: nowrap; font-size: 0.85rem; }
 .registro .link { margin-left: 6px; }
-/* Depósito: el monto a la izquierda y la nota de dónde sale al lado (debajo en el celular). */
+/* Valor Real: el monto a la izquierda y la nota de dónde sale al lado (debajo en el celular). */
 .resultado .caja-deposito { display: grid; grid-template-columns: auto minmax(200px, 340px); column-gap: 16px; align-content: start; }
 .resultado .caja-deposito > :not(.nota-deposito) { grid-column: 1; }
 .resultado dd.nota-deposito { grid-column: 2; grid-row: 1 / span 3; margin: 0; padding-left: 14px; border-left: 3px solid var(--marca-dorado); font-size: 0.82rem; font-weight: 400; }
-.nota-deposito .link { display: block; margin-top: 4px; }
 @media (max-width: 700px) {
   .resultado .caja-deposito { grid-template-columns: minmax(0, 1fr); }
   .resultado dd.nota-deposito { grid-column: 1; grid-row: auto; margin-top: 8px; }
 }
-.resultado .deposito { display: flex; gap: 6px; }
+.resultado .deposito { display: flex; flex-wrap: wrap; gap: 6px; }
+.resultado .deposito .nota { flex: 1 1 260px; min-width: 0; font-size: 0.95rem; font-weight: 400; }
 .resultado .deposito input.num { width: 140px; min-width: 0; }
 .resultado .deposito .recibo { width: 110px; }
 .resultado div.registrado { border-color: var(--verde); background: #ecfdf3; }

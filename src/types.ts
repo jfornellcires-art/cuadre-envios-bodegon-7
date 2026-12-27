@@ -63,14 +63,14 @@ export interface Bolsa {
 export interface ResumenDia {
   fecha: string
   out: Record<string, number>
-  /** Depósito al Bodegón. Si depositoManual no es true, la app usa el calculado (ganancia + OUT de Otros). */
+  /** Depósito del Bodegón escrito a mano (el que se registra). El Valor Real se calcula aparte. */
   deposito: number
-  /** true = el depósito se escribió a mano o ya se registró; false = se calcula. */
-  depositoManual?: boolean
+  /** Nota a mano del depósito. */
+  depositoNota?: string
   bolsas: Bolsa[]
   /** Efectivo que quedó al terminar las bolsas, contado a mano (opcional, para la comprobación). */
   quedaContado?: number
-  /** # de recibo del depósito al Bodegón. */
+  /** # de recibo del depósito del Bodegón. */
   depositoNumero?: string
   /** Hora en que se registró el depósito (queda fijo). */
   depositoRegistrado?: string
