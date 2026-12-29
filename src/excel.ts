@@ -1,6 +1,6 @@
 import type { CellObject, Row, Sheet } from "write-excel-file/browser";
 import {
-  LINEA_VACIA,
+  sumaLinea,
   bolsasDelDia,
   cashBolsa,
   comprobarBolsas,
@@ -18,7 +18,7 @@ import {
 } from "./calc";
 import type { FilaDia } from "./calc";
 import { r2 } from "./money";
-import type { Datos, LineaTurno, ResumenDia, Turno } from "./types";
+import type { Datos, ResumenDia, Turno } from "./types";
 
 /**
  * Cierre del día en Excel, con el mismo orden y colores de la hoja "CUADRE DIARIO" que usaba la oficina:
@@ -88,18 +88,6 @@ const enc = (value: string, extra: Estilo = {}) =>
     ...extra,
   });
 
-const sumaLinea = (
-  turnos: Turno[],
-  companiaId: string,
-  campo: keyof LineaTurno,
-) =>
-  r2(
-    turnos.reduce(
-      (a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0),
-      0,
-    ),
-  );
-
 export function hojaCuadre(
   datos: Datos,
   fecha: string,
@@ -143,7 +131,6 @@ export function hojaCuadre(
         | "cash"
         | "totalDebitos"
         | "debitoTienda"
-        | "totalCancelados"
         | "totalEntregas"
         | "entregado"
         | "diferencia",
@@ -153,14 +140,13 @@ export function hojaCuadre(
       cash: s("cash"),
       debitos: s("totalDebitos"),
       tienda: s("debitoTienda"),
-      cancelados: s("totalCancelados"),
       entregas: s("totalEntregas"),
       entregado: s("entregado"),
       diferencia: s("diferencia"),
     };
   });
   const totalDif = r2(cuadres.reduce((a, c) => a + c.diferencia, 0));
-  const { conDebitos, conCancelados, conEntregas } = filas;
+  const { conDebitos, conCancelados, conCanceladosDebito, conEntregas } = filas;
 
   const data: Row[] = [
     [
@@ -214,7 +200,14 @@ export function hojaCuadre(
     ...conCancelados.map((co) =>
       fila(
         nombreCo(`CANCELADOS ${co.nombre}`),
-        cols.map((c) => sumaLinea(c.turnos, co.id, "cancelados")),
+        cols.map((c) => sumaLinea(c.turnos, co.id, "canceladosCash")),
+      ),
+    ),
+    // Solo dato: lo cancelado por débito no sale de la caja ni entra en el TOTAL.
+    ...conCanceladosDebito.map((co) =>
+      fila(
+        nombreCo(`CANCELADOS ${co.nombre} (DEBITO, NO SE RESTA)`),
+        cols.map((c) => sumaLinea(c.turnos, co.id, "canceladosDebito")),
       ),
     ),
     ...conEntregas.map((co) =>

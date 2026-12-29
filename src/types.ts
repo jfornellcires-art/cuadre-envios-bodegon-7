@@ -24,7 +24,10 @@ export interface Operadora {
 export interface LineaTurno {
   recibos: number
   debitos: number
+  /** Cancelado en cash: se resta del cash que debe haber. */
   cancelados: number
+  /** Cancelado por débito: vuelve a la tarjeta, no sale de la caja y no se resta. */
+  canceladosDebito?: number
   entregas?: number
 }
 

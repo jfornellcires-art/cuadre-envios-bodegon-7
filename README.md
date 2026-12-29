@@ -26,7 +26,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 - Cash = efectivo contado − fondo inicial
 - Recibos de una compañía = total entrado (cash + débito, con fee); cash cobrado = total − débito
 - Débito de tienda = un solo monto por turno, sin compañía; también se resta del cash que debe haber y sale como fila aparte en el Cuadre diario. En el Excel sale siempre (aunque sea 0): por turno en CUADRE DIARIO y el total del día en DIA (fila TOTAL, columna OBSERVACIONES). No cambia el cash de las bolsas (OUT − débitos de la compañía)
-- Cash que debe haber = total − débitos − débito de tienda − entregas (el Total del portal ya viene sin cancelados; los cancelados son solo un dato); cash contado = efectivo contado − fondo
+- Cash que debe haber = total − débitos − débito de tienda − entregas − cancelados en cash (los cancelados por débito van en la otra mitad del cuadro y son solo dato: no se restan); cash contado = efectivo contado, sin el fondo
 - Depósito del Bodegón (Valor Real) = Ganancia Bodegón (IN − OUT) + OUT de las compañías de OTROS (ese dinero no va en bolsas); solo se ve. Debajo, el Depósito del Bodegón se escribe a mano con # de recibo y nota, y es el que se registra
 - Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
 - Diferencia = entregado − total recibos (positivo = sobrante, negativo = faltante)

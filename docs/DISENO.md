@@ -29,7 +29,7 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
 ## Cálculo del cuadre
 - Cash = efectivo contado − fondo inicial
 - Recibos = total entrado por compañía; cash cobrado = total − débito
-- Cash que debe haber = total − débitos − entregas (el Total del portal ya viene sin cancelados; los cancelados son solo un dato); cash contado = efectivo contado − fondo
+- Cash que debe haber = total − débitos − entregas − cancelados en cash (los cancelados por débito van en la otra mitad del cuadro y son solo dato: no se restan); cash contado = efectivo contado, sin el fondo
 - Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
 - Diferencia = entregado − total recibos → Sobrante (+), Faltante (−), Cuadrado (0)
 - DIA: IN = recibos del día; OUT lo escribe la encargada; PROFIT = IN − OUT.

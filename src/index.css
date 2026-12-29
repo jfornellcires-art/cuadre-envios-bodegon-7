@@ -117,6 +117,17 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 
 /* Totales por compañía en el turno */
 .grid.turno input { max-width: 140px; }
+/* Un solo cuadro partido en dos: cash | débito */
+.grid.turno .cancelado { display: flex; width: 100%; min-width: 110px; max-width: 200px; }
+.grid.turno .cancelado > * { flex: 1 1 0; min-width: 0; width: 0; font-weight: inherit; }
+.grid.turno .cancelado input { padding-left: 2px; padding-right: 4px; }
+.grid.turno tfoot .cancelado { flex-wrap: wrap; gap: 0 6px; }
+@media (max-width: 800px) {
+  .grid.turno .cancelado input { font-size: 0.72rem; padding: 9px 3px 9px 1px; }
+  .grid.turno tfoot .cancelado { font-size: 0.68rem; }
+}
+.grid.turno .cancelado input:first-child { border-radius: 6px 0 0 6px; }
+.grid.turno .cancelado input:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
 .grid.turno tr.mal td { background: #fdecec; }
 .grid.turno .error-linea { color: var(--rojo); font-size: 0.85rem; }
 

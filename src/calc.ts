@@ -6,22 +6,38 @@ export const LINEA_VACIA: LineaTurno = { recibos: 0, debitos: 0, cancelados: 0, 
 export const linea = (t: Turno, companiaId: string): LineaTurno =>
   t.lineas[companiaId] ?? LINEA_VACIA
 
+/** Montos de una línea para los reportes; los cancelados van separados en cash y débito. */
+export type CampoMonto = 'recibos' | 'debitos' | 'entregas' | 'canceladosCash' | 'canceladosDebito'
+
+export function montoLinea(l: LineaTurno, campo: CampoMonto): number {
+  return l[campo === 'canceladosCash' ? 'cancelados' : campo] || 0
+}
+
+/** Suma de un campo de una compañía en varios turnos. */
+export const sumaLinea = (turnos: Turno[], companiaId: string, campo: CampoMonto) =>
+  r2(turnos.reduce((a, t) => a + montoLinea(linea(t, companiaId), campo), 0))
+
 export interface CuadreTurno {
   totalRecibos: number
   /** Débitos de las compañías (sin el débito de tienda). */
   totalDebitos: number
   /** Débito de tienda del turno (no es de ninguna compañía). */
   debitoTienda: number
+  /** Todo lo cancelado (cash + débito). */
   totalCancelados: number
+  /** Cancelado en cash: se resta del cash que debe haber. */
+  canceladosCash: number
+  /** Cancelado por débito: solo dato, no se resta. */
+  canceladosDebito: number
   /** Pagos en cash a clientes. */
   totalEntregas: number
   /** Cash cobrado según lo entrado = recibos − débitos − débito de tienda. */
   cashCobrado: number
-  /** Cash que debe haber = total − débitos − débito de tienda − entregas − cancelados. */
+  /** Cash que debe haber = total − débitos − débito de tienda − entregas − cancelados en cash. */
   cashEsperado: number
   /** Cash contado = efectivo contado (la operadora cuenta sin el fondo; el fondo es solo dato). */
   cash: number
-  /** entregado = cash + débitos + débito de tienda + entregas + cancelados. */
+  /** entregado = cash + débitos + débito de tienda + entregas + cancelados en cash. */
   entregado: number
   /** entregado − recibos. Positivo = sobrante, negativo = faltante. */
   diferencia: number
@@ -30,25 +46,29 @@ export interface CuadreTurno {
 export function cuadreTurno(t: Turno): CuadreTurno {
   let totalRecibos = 0
   let totalDebitos = 0
-  let totalCancelados = 0
+  let canceladosCash = 0
+  let canceladosDebito = 0
   let totalEntregas = 0
   for (const l of Object.values(t.lineas)) {
     totalRecibos += l.recibos || 0
     totalDebitos += l.debitos || 0
-    totalCancelados += l.cancelados || 0
+    canceladosCash += montoLinea(l, 'canceladosCash')
+    canceladosDebito += montoLinea(l, 'canceladosDebito')
     totalEntregas += l.entregas || 0
   }
   const cash = r2(t.efectivoContado || 0)
   const debitoTienda = r2(t.debitoTienda || 0)
-  const entregado = r2(cash + totalDebitos + debitoTienda + totalEntregas + totalCancelados)
+  const entregado = r2(cash + totalDebitos + debitoTienda + totalEntregas + canceladosCash)
   return {
     totalRecibos: r2(totalRecibos),
     totalDebitos: r2(totalDebitos),
     debitoTienda,
-    totalCancelados: r2(totalCancelados),
+    totalCancelados: r2(canceladosCash + canceladosDebito),
+    canceladosCash: r2(canceladosCash),
+    canceladosDebito: r2(canceladosDebito),
     totalEntregas: r2(totalEntregas),
     cashCobrado: r2(totalRecibos - totalDebitos - debitoTienda),
-    cashEsperado: r2(totalRecibos - totalDebitos - debitoTienda - totalEntregas - totalCancelados),
+    cashEsperado: r2(totalRecibos - totalDebitos - debitoTienda - totalEntregas - canceladosCash),
     cash,
     entregado,
     diferencia: r2(entregado - totalRecibos),
@@ -141,6 +161,7 @@ export interface ComprobacionBolsas {
   /** PROFIT de DIA (envíos + otros) = IN − OUT. */
   ganancia: number
   entregas: number
+  /** Cancelados en cash (los de débito no pasan por la caja). */
   cancelados: number
   /** Lo que debería quedar = Ganancia Bodegón (IN − OUT) tal cual. Regla definitiva del usuario (20-dic). */
   deberia: number
@@ -157,17 +178,17 @@ export interface ComprobacionBolsas {
 /**
  * Comprueba las bolsas contra la ganancia del día.
  * El OUT de cada aplicación ya trae descontados entregas y cancelados, así que en esta comprobación
- * no se rebajan en ningún lado: efectivo del día = contado + débito de tienda + entregas + cancelados = IN − débitos ± sobrantes.
+ * no se rebajan en ningún lado: efectivo del día = contado + débito de tienda + entregas + cancelados en cash = IN − débitos ± sobrantes.
  * Bolsas = OUT − débitos. Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
   const cs = cerrados.map(cuadreTurno)
   const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
-  const efectivo = suma((c) => c.cash + c.debitoTienda + c.totalEntregas + c.totalCancelados)
+  const efectivo = suma((c) => c.cash + c.debitoTienda + c.totalEntregas + c.canceladosCash)
   const debitoTienda = suma((c) => c.debitoTienda)
   const entregas = suma((c) => c.totalEntregas)
-  const cancelados = suma((c) => c.totalCancelados)
+  const cancelados = suma((c) => c.canceladosCash)
   const porTurnos = suma((c) => c.diferencia)
   const bolsas = bolsasDelDia(companias, cerrados, resumen)
   const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
@@ -243,7 +264,7 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
       c.activa ||
       turnos.some((t) => {
         const l = t.lineas[c.id]
-        return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
+        return !!l && !!(l.recibos || l.debitos || l.cancelados || l.canceladosDebito || l.entregas)
       }) ||
       !!resumen?.out[c.id] ||
       !!resumen?.observaciones?.[c.id],
@@ -254,13 +275,13 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
 export function companiaConMovimiento(companiaId: string, turnos: Turno[]): boolean {
   return turnos.some((t) => {
     const l = t.lineas[companiaId]
-    return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
+    return !!l && !!(l.recibos || l.debitos || l.cancelados || l.canceladosDebito || l.entregas)
   })
 }
 
 /** ¿El campo suma distinto de 0 en estos turnos? (para no mostrar filas en cero). */
-export function campoConMonto(companiaId: string, turnos: Turno[], campo: keyof LineaTurno): boolean {
-  return Math.abs(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0)) >= 0.005
+export function campoConMonto(companiaId: string, turnos: Turno[], campo: CampoMonto): boolean {
+  return Math.abs(sumaLinea(turnos, companiaId, campo)) >= 0.005
 }
 
 /**
@@ -273,7 +294,9 @@ export function filasCuadreDiario(companias: Compania[], turnos: Turno[], todas 
   return {
     companias: base,
     conDebitos: base.filter((c) => c.tieneDebitos && (todas || campoConMonto(c.id, turnos, 'debitos'))),
-    conCancelados: base.filter((c) => c.tieneCancelados && (todas || campoConMonto(c.id, turnos, 'cancelados'))),
+    conCancelados: base.filter((c) => c.tieneCancelados && (todas || campoConMonto(c.id, turnos, 'canceladosCash'))),
+    // Los cancelados por débito salen solo con monto: son un dato, no entran en el cuadre.
+    conCanceladosDebito: base.filter((c) => campoConMonto(c.id, turnos, 'canceladosDebito')),
     // Entregas ya salían solo con monto.
     conEntregas: base.filter((c) => campoConMonto(c.id, turnos, 'entregas')),
     ocultas: visibles.length - base.length,
