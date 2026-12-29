@@ -117,11 +117,14 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 
 /* Totales por compañía en el turno */
 .grid.turno input { max-width: 140px; }
+/* Filas de compañías bajas, para que quepan más en pantalla */
+.grid.turno tbody td { padding-top: 2px; padding-bottom: 2px; }
+.grid.turno tbody input { box-sizing: border-box; height: 28px; padding-top: 0; padding-bottom: 0; }
 /* Un solo cuadro partido en dos: cash | débito */
 .grid.turno .cancelado { display: flex; width: 100%; min-width: 110px; max-width: 200px; }
 .grid.turno .cancelado > * { flex: 1 1 0; min-width: 0; width: 0; font-weight: inherit; }
 .grid.turno .cancelado small { display: block; font-size: 0.65rem; line-height: 10px; text-align: center; color: #5b6472; }
-.grid.turno .cancelado input { display: block; box-sizing: border-box; width: 100%; height: 22px; padding: 0 4px 0 2px; }
+.grid.turno .cancelado input { display: block; box-sizing: border-box; width: 100%; height: 20px; padding: 0 4px 0 2px; }
 .grid.turno .cancelado > :first-child input { border-radius: 6px 0 0 6px; }
 .grid.turno .cancelado > :last-child input { border-radius: 0 6px 6px 0; border-left: none; }
 .grid.turno tfoot .cancelado { flex-wrap: wrap; gap: 0 6px; }
