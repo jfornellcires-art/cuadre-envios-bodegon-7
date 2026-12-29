@@ -90,9 +90,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th>Total (cash + débito)</th>
             <th>Débito / tarjeta</th>
             <th>Entregas</th>
-            <th>
-              Cancelados <small>cash | débito</small>
-            </th>
+            <th>Cancelados</th>
           </tr>
         </thead>
         <tbody>
@@ -138,18 +136,24 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                 <td>
                   {co.tieneCancelados ? (
                     <div className="cancelado">
-                      <MoneyInput
-                        label={`Cancelados cash ${co.nombre}`}
-                        value={l.cancelados}
-                        disabled={!editable}
-                        onChange={(v) => cambiarLinea(co.id, 'cancelados', v)}
-                      />
-                      <MoneyInput
-                        label={`Cancelados débito ${co.nombre}`}
-                        value={l.canceladosDebito ?? 0}
-                        disabled={!editable}
-                        onChange={(v) => cambiarLinea(co.id, 'canceladosDebito', v)}
-                      />
+                      <div>
+                        <small>cash</small>
+                        <MoneyInput
+                          label={`Cancelados cash ${co.nombre}`}
+                          value={l.cancelados}
+                          disabled={!editable}
+                          onChange={(v) => cambiarLinea(co.id, 'cancelados', v)}
+                        />
+                      </div>
+                      <div>
+                        <small>débito</small>
+                        <MoneyInput
+                          label={`Cancelados débito ${co.nombre}`}
+                          value={l.canceladosDebito ?? 0}
+                          disabled={!editable}
+                          onChange={(v) => cambiarLinea(co.id, 'canceladosDebito', v)}
+                        />
+                      </div>
                     </div>
                   ) : (
                     <span className="muted">—</span>
