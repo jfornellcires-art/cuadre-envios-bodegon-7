@@ -25,6 +25,8 @@ export interface LineaTurno {
   recibos: number
   debitos: number
   cancelados: number
+  /** true = lo cancelado fue por débito: vuelve a la tarjeta, no sale de la caja y no se resta del cash. */
+  canceladoDebito?: boolean
   entregas?: number
 }
 

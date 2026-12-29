@@ -117,6 +117,9 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 
 /* Totales por compañía en el turno */
 .grid.turno input { max-width: 140px; }
+.grid.turno .cancelado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grid.turno .cancelado label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; white-space: nowrap; }
+.grid.turno .cancelado input[type='checkbox'] { width: auto; }
 .grid.turno tr.mal td { background: #fdecec; }
 .grid.turno .error-linea { color: var(--rojo); font-size: 0.85rem; }
 

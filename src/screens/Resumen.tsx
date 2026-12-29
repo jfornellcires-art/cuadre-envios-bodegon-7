@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { LINEA_VACIA, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, debitoTiendaDia, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
-import type { ComprobacionBolsas, FilaDia } from '../calc'
+import { sumaLinea, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, debitoTiendaDia, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
+import type { CampoMonto, ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
 import { descargarCierreExcel } from '../excel'
 import { descargarCSV } from '../store'
-import type { Bolsa, Compania, Datos, LineaTurno, ResumenDia, Turno } from '../types'
+import type { Bolsa, Compania, Datos, ResumenDia, Turno } from '../types'
 
 interface Props {
   datos: Datos
@@ -23,9 +23,6 @@ interface Columna {
   horario: string
   turnos: Turno[]
 }
-
-const sumaLinea = (turnos: Turno[], companiaId: string, campo: keyof LineaTurno) =>
-  r2(turnos.reduce((a, t) => a + ((t.lineas[companiaId] ?? LINEA_VACIA)[campo] || 0), 0))
 
 export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos }: Props) {
   const [fecha, setFecha] = useState(fechaInicial ?? hoy())
@@ -222,7 +219,7 @@ function TurnosDelDia({ datos, turnos }: { datos: Datos; turnos: Turno[] }) {
 function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; turnos: Turno[] }) {
   const cols = columnasPorTurno(datos, turnos)
   const [todas, setTodas] = useState(false)
-  const { companias, conDebitos, conCancelados, conEntregas, ocultas } = filasCuadreDiario(datos.companias, turnos, todas)
+  const { companias, conDebitos, conCancelados, conCanceladosDebito, conEntregas, ocultas } = filasCuadreDiario(datos.companias, turnos, todas)
   const completo = filasCuadreDiario(datos.companias, turnos, true)
   const hayCeros =
     ocultas > 0 || completo.conDebitos.length !== conDebitos.length || completo.conCancelados.length !== conCancelados.length
@@ -234,7 +231,7 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   })
   const total = (k: keyof (typeof cuadres)[number]) => r2(cuadres.reduce((a, c) => a + c[k], 0))
 
-  const filaCompania = (c: Compania, campo: keyof LineaTurno, etiqueta: string) => {
+  const filaCompania = (c: Compania, campo: CampoMonto, etiqueta: string) => {
     const vals = cols.map((col) => sumaLinea(col.turnos, c.id, campo))
     return { etiqueta, vals, total: r2(vals.reduce((a, b) => a + b, 0)) }
   }
@@ -243,7 +240,10 @@ function VistaCuadre({ datos, fecha, turnos }: { datos: Datos; fecha: string; tu
   const debitos = conDebitos.map((c) => filaCompania(c, 'debitos', `Débitos ${c.nombre}`))
   const hayTienda = todas || cuadres.some((c) => c.tienda !== 0)
   const tienda = hayTienda ? [{ etiqueta: 'Débito de tienda', vals: cuadres.map((c) => c.tienda), total: total('tienda') }] : []
-  const cancelados = conCancelados.map((c) => filaCompania(c, 'cancelados', `Cancelados ${c.nombre}`))
+  const cancelados = [
+    ...conCancelados.map((c) => filaCompania(c, 'canceladosCash', `Cancelados ${c.nombre}`)),
+    ...conCanceladosDebito.map((c) => filaCompania(c, 'canceladosDebito', `Cancelados ${c.nombre} (débito, no se resta)`)),
+  ]
   const entregas = conEntregas.map((c) => filaCompania(c, 'entregas', `Entregas ${c.nombre}`))
 
   const exportar = () => {

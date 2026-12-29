@@ -315,3 +315,34 @@ describe('depósito del Bodegón (Valor Real)', () => {
     expect(depositoCalculado(COMPANIAS_INICIALES, [t], r)).toEqual({ ganancia: 70, outOtros: 180, total: 250 })
   })
 })
+
+describe('cancelados por débito', () => {
+  // Turno real del 29-dic: MoneyGram 63 cancelados por débito.
+  const base = (canceladoDebito?: boolean) =>
+    turno({
+      estado: 'cerrado',
+      efectivoContado: 2603,
+      debitoTienda: 1560.5,
+      lineas: {
+        moneygram: { recibos: 414, debitos: 0, cancelados: 63, canceladoDebito },
+        ria: { recibos: 8608.31, debitos: 4860.78, cancelados: 0 },
+      },
+    })
+
+  it('en cash (sin marcar) se resta; por débito no', () => {
+    expect(cuadreTurno(base())).toMatchObject({ cashEsperado: 2538.03, diferencia: 64.97, canceladosCash: 63 })
+    expect(cuadreTurno(base(true))).toMatchObject({ cashEsperado: 2601.03, diferencia: 1.97, canceladosDebito: 63, totalCancelados: 63 })
+  })
+
+  it('sale en su propia fila del Cuadre diario', () => {
+    const f = filasCuadreDiario(COMPANIAS_INICIALES, [base(true)])
+    expect(f.conCancelados).toEqual([])
+    expect(f.conCanceladosDebito.map((c) => c.id)).toEqual(['moneygram'])
+  })
+
+  it('la comprobación de bolsas solo muestra la diferencia del turno', () => {
+    const c = comprobarBolsas(COMPANIAS_INICIALES, [base(true)], undefined)
+    expect(c.porTurnos).toBe(1.97)
+    expect(c.resto).toBe(0)
+  })
+})
