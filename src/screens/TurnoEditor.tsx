@@ -33,7 +33,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       turnos: d.turnos.map((t) => (t.id === turno.id ? { ...t, ...cambio } : t)),
     }))
 
-  const cambiarLinea = (companiaId: string, campo: keyof LineaTurno, valor: number | boolean) =>
+  const cambiarLinea = (companiaId: string, campo: keyof LineaTurno, valor: number) =>
     actualizar((d) => ({
       ...d,
       turnos: d.turnos.map((t) =>
@@ -80,8 +80,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <p className="hint no-print">
         Por cada compañía escriba el total cobrado (cash + débito, con fee), cuánto de ese total fue con
-        débito / tarjeta y las entregas (pagos en cash a clientes). En Cancelados marque «Por débito» si se pagó con
-        tarjeta: ese monto no se resta del cash.
+        débito / tarjeta y las entregas (pagos en cash a clientes). Lo cancelado por débito no se resta
+        del cash.
       </p>
       <table className="grid turno">
         <thead>
@@ -90,7 +90,9 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th>Total (cash + débito)</th>
             <th>Débito / tarjeta</th>
             <th>Entregas</th>
-            <th>Cancelados</th>
+            <th>
+              Cancelados <small>cash | débito</small>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -137,21 +139,17 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                   {co.tieneCancelados ? (
                     <div className="cancelado">
                       <MoneyInput
-                        label={`Cancelados ${co.nombre}`}
+                        label={`Cancelados cash ${co.nombre}`}
                         value={l.cancelados}
                         disabled={!editable}
                         onChange={(v) => cambiarLinea(co.id, 'cancelados', v)}
                       />
-                      <label title="Marque si lo cancelado se pagó con débito: no se resta del cash">
-                        <input
-                          type="checkbox"
-                          aria-label={`Cancelado por débito ${co.nombre}`}
-                          checked={!!l.canceladoDebito}
-                          disabled={!editable}
-                          onChange={(e) => cambiarLinea(co.id, 'canceladoDebito', e.target.checked)}
-                        />
-                        Por débito
-                      </label>
+                      <MoneyInput
+                        label={`Cancelados débito ${co.nombre}`}
+                        value={l.canceladosDebito ?? 0}
+                        disabled={!editable}
+                        onChange={(v) => cambiarLinea(co.id, 'canceladosDebito', v)}
+                      />
                     </div>
                   ) : (
                     <span className="muted">—</span>
@@ -168,8 +166,10 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th className="num">{usd(c.totalDebitos)}</th>
             <th className="num">{usd(c.totalEntregas)}</th>
             <th className="num">
-              {usd(c.totalCancelados)}
-              {c.canceladosDebito !== 0 && <small className="horario">{usd(c.canceladosDebito)} por débito, no se resta</small>}
+              <div className="cancelado">
+                <span>{usd(c.canceladosCash)}</span>
+                <span>{usd(c.canceladosDebito)}</span>
+              </div>
             </th>
           </tr>
         </tfoot>

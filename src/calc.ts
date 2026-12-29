@@ -10,9 +10,7 @@ export const linea = (t: Turno, companiaId: string): LineaTurno =>
 export type CampoMonto = 'recibos' | 'debitos' | 'entregas' | 'canceladosCash' | 'canceladosDebito'
 
 export function montoLinea(l: LineaTurno, campo: CampoMonto): number {
-  if (campo === 'canceladosCash') return l.canceladoDebito ? 0 : l.cancelados || 0
-  if (campo === 'canceladosDebito') return l.canceladoDebito ? l.cancelados || 0 : 0
-  return l[campo] || 0
+  return l[campo === 'canceladosCash' ? 'cancelados' : campo] || 0
 }
 
 /** Suma de un campo de una compañía en varios turnos. */
@@ -266,7 +264,7 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
       c.activa ||
       turnos.some((t) => {
         const l = t.lineas[c.id]
-        return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
+        return !!l && !!(l.recibos || l.debitos || l.cancelados || l.canceladosDebito || l.entregas)
       }) ||
       !!resumen?.out[c.id] ||
       !!resumen?.observaciones?.[c.id],
@@ -277,7 +275,7 @@ export function companiasVisibles(companias: Compania[], turnos: Turno[], resume
 export function companiaConMovimiento(companiaId: string, turnos: Turno[]): boolean {
   return turnos.some((t) => {
     const l = t.lineas[companiaId]
-    return !!l && !!(l.recibos || l.debitos || l.cancelados || l.entregas)
+    return !!l && !!(l.recibos || l.debitos || l.cancelados || l.canceladosDebito || l.entregas)
   })
 }
 
