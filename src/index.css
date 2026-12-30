@@ -143,6 +143,9 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .grid.turno .solo-cash > :first-child input { border-radius: 6px; border-left: 1px solid var(--borde); }
 .grid.turno tfoot .partido { font-size: 0.68rem; }
 }
+/* Monto en negativo: fondo rojo lleno para que resalte. No es un error (el error es rosado, con aviso debajo) */
+.grid.turno .negativo { color: var(--rojo); font-weight: 700; }
+.grid.turno input.negativo { background: var(--rojo); color: #fff; }
 .grid.turno tr.mal td { background: #fdecec; }
 .grid.turno .error-linea { color: var(--rojo); font-size: 0.85rem; }
 

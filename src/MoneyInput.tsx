@@ -49,7 +49,7 @@ export function MoneyInput({ value, mostrar = value, onChange, disabled, label }
   return (
     <>
       <input
-        className={mal ? 'num monto-mal' : 'num'}
+        className={mal ? 'num monto-mal' : texto === null && mostrar < 0 ? 'num negativo' : 'num'}
         inputMode="decimal"
         aria-label={label}
         aria-invalid={mal}
