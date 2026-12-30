@@ -9,13 +9,18 @@ export const linea = (t: Turno, companiaId: string): LineaTurno =>
 /** Cash cobrado por una compañía: se guarda el total y el débito, y el cash es la resta. */
 export const cashLinea = (l: LineaTurno) => r2((l.recibos || 0) - (l.debitos || 0))
 
+/** Cash de una compañía ya rebajado = cash − cancelados en cash − entregas. Se ve en su cuadro del turno. */
+export const cashNetoLinea = (l: LineaTurno) => r2(cashLinea(l) - (l.cancelados || 0) - (l.entregas || 0))
+
+/** Débito de una compañía ya rebajado = débito − cancelados por débito (negativo si no se escribió el débito). */
+export const debitoNetoLinea = (l: LineaTurno) => r2((l.debitos || 0) - (l.canceladosDebito || 0))
+
 /**
  * Total de una compañía en la pantalla del turno, ya rebajado =
  * (cash − cancelados en cash − entregas) + (débito − cancelados por débito).
  * Solo se muestra ahí: el IN de DIA y los reportes usan lo cobrado sin restar (recibos).
  */
-export const netoLinea = (l: LineaTurno) =>
-  r2((l.recibos || 0) - (l.cancelados || 0) - (l.canceladosDebito || 0) - (l.entregas || 0))
+export const netoLinea = (l: LineaTurno) => r2(cashNetoLinea(l) + debitoNetoLinea(l))
 
 /** Cambia el cash o el débito de una línea; el otro queda igual y el total se calcula (cash + débito). */
 export function conCobro(l: LineaTurno, parte: 'cash' | 'debito', valor: number): LineaTurno {

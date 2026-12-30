@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { netoLinea, cashLinea, conCobro, LINEA_VACIA, companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
+import { cashNetoLinea, debitoNetoLinea, netoLinea, cashLinea, conCobro, LINEA_VACIA, companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -335,7 +335,9 @@ describe('cash y débito por compañía', () => {
 it('los totales de cash y débito del turno salen rebajados y el cash que debe haber no cambia', () => {
   const t = turno({ debitoTienda: 100, lineas: { ria: { recibos: 1300, debitos: 300, cancelados: 50, canceladosDebito: 20, entregas: 80 } } })
   const c = cuadreTurno(t)
-  expect(netoLinea(t.lineas.ria)).toBe(1150)
+  expect([cashNetoLinea(t.lineas.ria), debitoNetoLinea(t.lineas.ria), netoLinea(t.lineas.ria)]).toEqual([870, 280, 1150])
+  // MoneyGram del 29-dic: sin débito escrito y 63 cancelados por débito.
+  expect(debitoNetoLinea({ recibos: 414, debitos: 0, cancelados: 0, canceladosDebito: 63 })).toBe(-63)
   // El IN de DIA sigue siendo el total sin restar.
   expect(filasDia(COMPANIAS_INICIALES, [t], undefined).find((f) => f.compania.id === 'ria')?.in).toBe(1300)
   expect(c).toMatchObject({ totalRecibos: 1300, totalCashNeto: 870, totalDebitoNeto: 280, totalNeto: 1150, cashEsperado: 770 })
