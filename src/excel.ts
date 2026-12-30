@@ -210,7 +210,9 @@ export function hojaCuadre(
     // Solo dato: lo cancelado por débito no sale de la caja ni entra en el TOTAL.
     ...conCanceladosDebito.map((co) =>
       fila(
-        nombreCo(`CANCELADOS ${co.nombre} (DEBITO, NO SE RESTA)`),
+        nombreCo(`CANCELADOS ${co.nombre} (DEBITO, NO SE RESTA)`, {
+          wrap: true,
+        }),
         cols.map((c) => sumaLinea(c.turnos, co.id, "canceladosDebito")),
       ),
     ),
@@ -224,7 +226,10 @@ export function hojaCuadre(
     ...(haySegundo
       ? [
           fila(
-            nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
+            nombreCo("SUBTOTAL (ENTREGAS + CANCELADOS CASH)", {
+              backgroundColor: AMARILLO,
+              wrap: true,
+            }),
             segundo,
             AMARILLO_NEGRITA,
           ),

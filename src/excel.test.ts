@@ -69,8 +69,9 @@ describe('Excel del cierre', () => {
   it('el segundo SUBTOTAL suma entregas y cancelados en cash, y los dos llegan al TOTAL', () => {
     const lineas = { ...turnoYanet.lineas, ria: { recibos: 3733.06, debitos: 3277.86, cancelados: 50, canceladosDebito: 30, entregas: 80 } }
     const filas = filasDe(hojasCierre({ ...datosEjemplo, turnos: [{ ...turnoYanet, debitoTienda: 100, lineas }] }, '2026-12-19')[0])
-    const [uno, dos] = filas.filter((f) => f[0] === 'SUBTOTAL').map((f) => f[1] as number)
+    const [uno, dos] = filas.filter((f) => String(f[0]).startsWith('SUBTOTAL')).map((f) => f[1] as number)
     expect(dos).toBe(130)
+    expect(filas.some((f) => f[0] === 'SUBTOTAL (ENTREGAS + CANCELADOS CASH)')).toBe(true)
     expect(uno + dos).toBeCloseTo(filas.find((f) => f[0] === 'TOTAL')?.[1] as number, 2)
   })
 
@@ -80,7 +81,7 @@ describe('Excel del cierre', () => {
       return filasDe(hojasCierre({ ...datosEjemplo, turnos: [{ ...turnoYanet, lineas }] }, '2026-12-19')[0])
     }
     const conDebito = hacer(63)
-    expect(conDebito.filter((f) => f[0] === 'SUBTOTAL')).toHaveLength(1)
+    expect(conDebito.filter((f) => String(f[0]).startsWith('SUBTOTAL'))).toHaveLength(1)
     const i = conDebito.findIndex((f) => String(f[0]).includes('(DEBITO, NO SE RESTA)'))
     expect(conDebito[i][1]).toBe(63)
     expect(conDebito.slice(i + 1, i + 3).map((f) => f[0])).toEqual([undefined, 'TOTAL'])
