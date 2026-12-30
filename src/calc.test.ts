@@ -242,13 +242,23 @@ describe('comprobación de bolsas', () => {
 
   it('con entregas y cancelados cuadra y lo que queda es la ganancia', () => {
     const c = comprobarBolsas(cs, [turno(740)], r)
-    expect(c.efectivo).toBe(820)
+    expect(c.efectivo).toBe(740)
     expect(c.totalBolsas).toBe(650)
-    expect(c.queda).toBe(170)
-    expect(c.ganancia).toBe(170)
-    expect(c.deberia).toBe(170)
+    expect(c.queda).toBe(90)
+    expect(c.ganancia).toBe(90)
+    expect(c.deberia).toBe(90)
     expect(c.diferencia).toBe(0)
     expect(explicarDiferencia(c, usd)).toEqual([])
+  })
+  it('los cancelados por débito bajan el IN y no descuadran las bolsas', () => {
+    const t = turno(740)
+    t.lineas.intermex.canceladosDebito = 63
+    expect(filasDia(cs, [t], r)[0].in).toBe(857) // 1000 − 50 − 30 − 63
+    const c = comprobarBolsas(cs, [t], r)
+    expect(c.efectivo).toBe(677)
+    expect(c.canceladosDebito).toBe(63)
+    expect(c.totalBolsas).toBe(650)
+    expect(c.diferencia).toBe(0)
   })
   it('cuadra sin entregas ni cancelados', () => {
     const t = turno(820)
@@ -338,8 +348,8 @@ it('los totales de cash y débito del turno salen rebajados y el cash que debe h
   expect([cashNetoLinea(t.lineas.ria), debitoNetoLinea(t.lineas.ria), netoLinea(t.lineas.ria)]).toEqual([870, 280, 1150])
   // MoneyGram del 29-dic: sin débito escrito y 63 cancelados por débito.
   expect(debitoNetoLinea({ recibos: 414, debitos: 0, cancelados: 0, canceladosDebito: 63 })).toBe(-63)
-  // El IN de DIA sigue siendo el total sin restar.
-  expect(filasDia(COMPANIAS_INICIALES, [t], undefined).find((f) => f.compania.id === 'ria')?.in).toBe(1300)
+  // El IN de DIA es esa misma celda Total del turno.
+  expect(filasDia(COMPANIAS_INICIALES, [t], undefined).find((f) => f.compania.id === 'ria')?.in).toBe(1150)
   expect(c).toMatchObject({ totalRecibos: 1300, totalCashNeto: 870, totalDebitoNeto: 280, totalNeto: 1150, cashEsperado: 770 })
 })
 
