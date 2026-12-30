@@ -203,6 +203,12 @@ describe('cash de bolsas', () => {
     expect(cashBolsaCalculado('intermex', [turnoDeb(300), turnoDeb(200)], resumen)).toBe(2000)
     expect(cashBolsa(bolsa({ cashManual: false }), [turnoDeb(300), turnoDeb(200)], resumen)).toBe(2000)
   })
+  it('usa el débito que se ve en el turno; si da negativo no se resta', () => {
+    const t = turnoDeb(0)
+    t.lineas = { moneygram: { recibos: 414, debitos: 0, cancelados: 0, canceladosDebito: 63 }, ria: { recibos: 500, debitos: 63, cancelados: 0, canceladosDebito: 63 } }
+    const r = { ...resumen, out: { moneygram: 340, ria: 63 } }
+    expect(bolsasDelDia(COMPANIAS_INICIALES, [t], r).map((b) => [b.companiaId, cashBolsa(b, [t], r)])).toEqual([['moneygram', 340], ['ria', 63]])
+  })
   it('respeta el cash escrito a mano y las bolsas viejas con monto', () => {
     expect(cashBolsa(bolsa({ cash: 1999, cashManual: true }), [turnoDeb(300)], resumen)).toBe(1999)
     expect(cashBolsa(bolsa({ cash: 1713.55 }), [turnoDeb(300)], resumen)).toBe(1713.55)
@@ -255,10 +261,15 @@ describe('comprobación de bolsas', () => {
     t.lineas.intermex.canceladosDebito = 63
     expect(filasDia(cs, [t], r)[0].in).toBe(857) // 1000 − 50 − 30 − 63
     const c = comprobarBolsas(cs, [t], r)
-    expect(c.efectivo).toBe(677)
-    expect(c.canceladosDebito).toBe(63)
-    expect(c.totalBolsas).toBe(650)
+    expect(c.efectivo).toBe(740) // el cash contado, tal cual
+    expect(c.totalBolsas).toBe(713) // 850 − (200 − 63)
     expect(c.diferencia).toBe(0)
+  })
+  it('con débito en negativo la bolsa es el OUT y la comprobación cuadra', () => {
+    const t = turno(940)
+    t.lineas.intermex = { recibos: 1000, debitos: 0, cancelados: 30, entregas: 50, canceladosDebito: 63 }
+    const c = comprobarBolsas(cs, [t], r)
+    expect(c).toMatchObject({ debitoNegativo: 63, efectivo: 877, totalBolsas: 850, queda: 27, deberia: 27, diferencia: 0 })
   })
   it('cuadra sin entregas ni cancelados', () => {
     const t = turno(820)
