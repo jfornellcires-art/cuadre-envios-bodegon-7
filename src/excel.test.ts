@@ -69,9 +69,26 @@ describe('Excel del cierre', () => {
   it('el segundo SUBTOTAL suma entregas y cancelados en cash, y los dos llegan al TOTAL', () => {
     const lineas = { ...turnoYanet.lineas, ria: { recibos: 3733.06, debitos: 3277.86, cancelados: 50, canceladosDebito: 30, entregas: 80 } }
     const filas = filasDe(hojasCierre({ ...datosEjemplo, turnos: [{ ...turnoYanet, debitoTienda: 100, lineas }] }, '2026-12-19')[0])
-    const [uno, dos] = filas.filter((f) => f[0] === 'SUBTOTAL').map((f) => f[1] as number)
+    const [uno, dos] = filas.filter((f) => String(f[0]).startsWith('SUBTOTAL')).map((f) => f[1] as number)
     expect(dos).toBe(130)
+    expect(filas.some((f) => f[0] === 'SUBTOTAL (ENTREGAS + CANCELADOS CASH)')).toBe(true)
     expect(uno + dos).toBeCloseTo(filas.find((f) => f[0] === 'TOTAL')?.[1] as number, 2)
+  })
+
+  it('quita el segundo SUBTOTAL cuando no hay entregas ni cancelados en cash', () => {
+    const hacer = (canceladosDebito: number) => {
+      const lineas = { moneygram: { recibos: 500, debitos: 0, cancelados: 0, canceladosDebito, entregas: 0 } }
+      return filasDe(hojasCierre({ ...datosEjemplo, turnos: [{ ...turnoYanet, lineas }] }, '2026-12-19')[0])
+    }
+    const conDebito = hacer(63)
+    expect(conDebito.filter((f) => String(f[0]).startsWith('SUBTOTAL'))).toHaveLength(1)
+    const i = conDebito.findIndex((f) => String(f[0]).includes('(DEBITO, NO SE RESTA)'))
+    expect(conDebito[i][1]).toBe(63)
+    expect(conDebito.slice(i + 1, i + 3).map((f) => f[0])).toEqual([undefined, 'TOTAL'])
+    // Sin nada en esa parte queda una sola fila en blanco antes del TOTAL.
+    const sinNada = hacer(0)
+    const j = sinNada.findIndex((f) => f[0] === 'SUBTOTAL')
+    expect(sinNada.slice(j + 1, j + 3).map((f) => f[0])).toEqual([undefined, 'TOTAL'])
   })
 
   it('arma DIA con IN / OUT / PROFIT y depósito', () => {

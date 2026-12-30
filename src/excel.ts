@@ -149,6 +149,8 @@ export function hojaCuadre(
   });
   const totalDif = r2(cuadres.reduce((a, c) => a + c.diferencia, 0));
   const { conDebitos, conCancelados, conCanceladosDebito, conEntregas } = filas;
+  const segundo = cuadres.map((c) => r2(c.entregas + c.cancelados));
+  const haySegundo = segundo.some((v) => v !== 0);
 
   const data: Row[] = [
     [
@@ -208,7 +210,9 @@ export function hojaCuadre(
     // Solo dato: lo cancelado por débito no sale de la caja ni entra en el TOTAL.
     ...conCanceladosDebito.map((co) =>
       fila(
-        nombreCo(`CANCELADOS ${co.nombre} (DEBITO, NO SE RESTA)`),
+        nombreCo(`CANCELADOS ${co.nombre} (DEBITO, NO SE RESTA)`, {
+          wrap: true,
+        }),
         cols.map((c) => sumaLinea(c.turnos, co.id, "canceladosDebito")),
       ),
     ),
@@ -218,13 +222,20 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "entregas")),
       ),
     ),
-    // Los dos SUBTOTAL suman el TOTAL.
-    fila(
-      nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
-      cuadres.map((c) => r2(c.entregas + c.cancelados)),
-      AMARILLO_NEGRITA,
-    ),
-    [],
+    // Los dos SUBTOTAL suman el TOTAL; el segundo no sale si está en cero.
+    ...(haySegundo
+      ? [
+          fila(
+            nombreCo("SUBTOTAL (ENTREGAS + CANCELADOS CASH)", {
+              backgroundColor: AMARILLO,
+              wrap: true,
+            }),
+            segundo,
+            AMARILLO_NEGRITA,
+          ),
+        ]
+      : []),
+    ...(haySegundo || conCanceladosDebito.length ? [[]] : []),
     fila(
       nombreCo("TOTAL", { backgroundColor: AMARILLO }),
       cuadres.map((c) => c.entregado),
