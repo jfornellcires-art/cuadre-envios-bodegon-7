@@ -7,6 +7,7 @@ import {
   conCobro,
   cuadreTurno,
   estadoCuadre,
+  netoLinea,
   revisarCierre,
   type Revision,
 } from '../calc'
@@ -97,15 +98,15 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       )}
 
       <p className="hint no-print">
-        Por cada compañía escriba lo cobrado en cash y lo cobrado con débito / tarjeta (con fee); el total se
-        suma solo. Escriba también las entregas (pagos en cash a clientes). En Totales, el cash sale
-        ya sin entregas ni cancelados en cash, y el débito sin sus cancelados.
+        Por cada compañía escriba lo cobrado en cash y con débito / tarjeta (con fee), las entregas (pagos en
+        cash a clientes) y los cancelados. El total sale solo, ya sin entregas ni cancelados. El IN de DIA no
+        se rebaja.
       </p>
       <table className="grid turno">
         <thead>
           <tr>
             <th>Compañía</th>
-            <th>Total (cash + débito)</th>
+            <th>Total (ya rebajado)</th>
             <th>Cash / débito</th>
             <th>Entregas</th>
             <th>Cancelados</th>
@@ -118,7 +119,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             return (
               <tr key={co.id} className={mal ? 'mal' : undefined}>
                 <td>{co.nombre}</td>
-                <td className="num total">{usd(l.recibos)}</td>
+                <td className="num total">{usd(netoLinea(l))}</td>
                 <td>
                   <div className={co.tieneDebitos ? 'partido' : 'partido solo-cash'}>
                     <div>
@@ -189,7 +190,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
         <tfoot>
           <tr>
             <th>Totales</th>
-            <th className="num">{usd(c.totalRecibos)}</th>
+            <th className="num">{usd(c.totalNeto)}</th>
             <th className="num">
               <div className="partido">
                 <span>{usd(c.totalCashNeto)}</span>

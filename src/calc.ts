@@ -9,6 +9,14 @@ export const linea = (t: Turno, companiaId: string): LineaTurno =>
 /** Cash cobrado por una compañía: se guarda el total y el débito, y el cash es la resta. */
 export const cashLinea = (l: LineaTurno) => r2((l.recibos || 0) - (l.debitos || 0))
 
+/**
+ * Total de una compañía en la pantalla del turno, ya rebajado =
+ * (cash − cancelados en cash − entregas) + (débito − cancelados por débito).
+ * Solo se muestra ahí: el IN de DIA y los reportes usan lo cobrado sin restar (recibos).
+ */
+export const netoLinea = (l: LineaTurno) =>
+  r2((l.recibos || 0) - (l.cancelados || 0) - (l.canceladosDebito || 0) - (l.entregas || 0))
+
 /** Cambia el cash o el débito de una línea; el otro queda igual y el total se calcula (cash + débito). */
 export function conCobro(l: LineaTurno, parte: 'cash' | 'debito', valor: number): LineaTurno {
   const cash = parte === 'cash' ? valor : cashLinea(l)
@@ -47,6 +55,8 @@ export interface CuadreTurno {
   totalCashNeto: number
   /** Total de débito de la tabla del turno, ya rebajado = débito − cancelados por débito. */
   totalDebitoNeto: number
+  /** Total de la tabla del turno, ya rebajado = totalCashNeto + totalDebitoNeto. */
+  totalNeto: number
   /** Cash que debe haber = totalCashNeto − débito de tienda = total − débitos − débito de tienda − entregas − cancelados en cash. */
   cashEsperado: number
   /** Cash contado = efectivo contado (la operadora cuenta sin el fondo; el fondo es solo dato). */
@@ -84,6 +94,7 @@ export function cuadreTurno(t: Turno): CuadreTurno {
     cashCobrado: r2(totalRecibos - totalDebitos - debitoTienda),
     totalCashNeto: r2(totalRecibos - totalDebitos - totalEntregas - canceladosCash),
     totalDebitoNeto: r2(totalDebitos - canceladosDebito),
+    totalNeto: r2(totalRecibos - totalEntregas - canceladosCash - canceladosDebito),
     cashEsperado: r2(totalRecibos - totalDebitos - debitoTienda - totalEntregas - canceladosCash),
     cash,
     entregado,

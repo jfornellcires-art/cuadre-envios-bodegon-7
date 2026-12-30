@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cashLinea, conCobro, LINEA_VACIA, companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
+import { netoLinea, cashLinea, conCobro, LINEA_VACIA, companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -333,8 +333,12 @@ describe('cash y débito por compañía', () => {
 })
 
 it('los totales de cash y débito del turno salen rebajados y el cash que debe haber no cambia', () => {
-  const c = cuadreTurno(turno({ debitoTienda: 100, lineas: { ria: { recibos: 1300, debitos: 300, cancelados: 50, canceladosDebito: 20, entregas: 80 } } }))
-  expect(c).toMatchObject({ totalRecibos: 1300, totalCashNeto: 870, totalDebitoNeto: 280, cashEsperado: 770 })
+  const t = turno({ debitoTienda: 100, lineas: { ria: { recibos: 1300, debitos: 300, cancelados: 50, canceladosDebito: 20, entregas: 80 } } })
+  const c = cuadreTurno(t)
+  expect(netoLinea(t.lineas.ria)).toBe(1150)
+  // El IN de DIA sigue siendo el total sin restar.
+  expect(filasDia(COMPANIAS_INICIALES, [t], undefined).find((f) => f.compania.id === 'ria')?.in).toBe(1300)
+  expect(c).toMatchObject({ totalRecibos: 1300, totalCashNeto: 870, totalDebitoNeto: 280, totalNeto: 1150, cashEsperado: 770 })
 })
 
 describe('cancelados por débito', () => {
