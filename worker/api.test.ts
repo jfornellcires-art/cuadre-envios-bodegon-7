@@ -171,6 +171,17 @@ describe('estado por días', () => {
     expect(ids((await pedir('GET', 'estado', undefined, op)).data)).toEqual(['viejo', 'olvidado', 'hoy'])
   })
 
+  it('un periodo trae solo esas fechas, y solo a la encargada', async () => {
+    const r = await pedir('GET', 'periodo?desde=2026-12-01&hasta=2026-12-31', undefined, pc)
+    expect((r.data.turnos as { id: string }[]).map((t) => t.id).sort()).toEqual(['ajeno', 'hoy'])
+    expect(r.data.resumenes).toMatchObject([{ fecha: '2026-12-29' }])
+    expect((await pedir('GET', 'periodo?desde=2026-01-01&hasta=2026-12-31', undefined, pc)).data.turnos).toHaveLength(4)
+    for (const q of ['', '?desde=2026-12-31&hasta=2026-12-01', '?desde=2025-01-01&hasta=2026-12-31', '?desde=ayer&hasta=hoy'])
+      expect((await pedir('GET', `periodo${q}`, undefined, pc)).status).toBe(400)
+    const token = (await pedir('POST', 'login', { quien: 'y', pin: '1234' }, { equipo: pc.equipo })).data.token as string
+    expect((await pedir('GET', 'periodo?desde=2026-12-01&hasta=2026-12-31', undefined, { equipo: pc.equipo, token })).status).toBe(403)
+  })
+
   it('rechaza días mal escritos', async () => {
     expect((await pedir('GET', 'estado?dias=ayer', undefined, pc)).status).toBe(400)
     expect((await pedir('GET', 'estado?dias=', undefined, pc)).status).toBe(400)

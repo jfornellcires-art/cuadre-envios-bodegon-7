@@ -10,6 +10,7 @@ import { Inicio } from './screens/Inicio'
 import { Login } from './screens/Login'
 import { CuadrarTurno, MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
+import { ResumenPeriodo } from './screens/ResumenPeriodo'
 import { CambiarPin } from './screens/Configuracion'
 import { PinEncargada } from './screens/PinEncargada'
 import { AccesoDesarrollador } from './screens/AccesoDesarrollador'
@@ -34,6 +35,7 @@ export default function App() {
     recargar,
     verDia,
     leerTodo,
+    leerPeriodo,
     esperarGuardado,
     guardarComprobado,
     iniciar,
@@ -45,6 +47,8 @@ export default function App() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   // Día que se ve en el Panel; null = hoy. Vive aquí para que el botón Atrás vuelva al mismo día.
   const [diaPanel, setDiaPanel] = useState<string | null>(null)
+  // Mes que se ve en los resúmenes del mes y anual (AAAA-MM).
+  const [mes, setMes] = useState(() => hoy().slice(0, 7))
   // ¿Este equipo está autorizado? null = verificando.
   const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
   // Se abrió la entrada del desarrollador (con su PIN, desde cualquier equipo).
@@ -75,6 +79,7 @@ export default function App() {
   /** Desde el menú siempre se empieza en hoy; desde el Panel se conserva el día que se está viendo. */
   const irDesdeMenu = (s: Seccion) => {
     setDiaPanel(null)
+    setMes(hoy().slice(0, 7))
     ir(s)
   }
 
@@ -246,6 +251,23 @@ export default function App() {
             )}
             {esAdmin && actual === 'resumen/dia' && (
               <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} dias={dias} verDia={verDia} {...cierre} />
+            )}
+            {esAdmin && (actual === 'resumen/mes' || actual === 'resumen/anual') && (
+              <ResumenPeriodo
+                key={actual}
+                anual={actual === 'resumen/anual'}
+                mes={mes}
+                onMes={setMes}
+                leerPeriodo={leerPeriodo}
+                irMes={(m) => {
+                  setMes(m)
+                  ir('resumen/mes')
+                }}
+                irDia={(fecha) => {
+                  setDiaPanel(fecha === hoy() ? null : fecha)
+                  ir('resumen/dia')
+                }}
+              />
             )}
             {esAdmin && actual === 'turnos/abiertos' && (
               <Historial {...{ dias, verDia, leerTodo }} key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />

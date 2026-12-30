@@ -18,6 +18,8 @@ import {
 } from "./calc";
 import type { FilaDia } from "./calc";
 import { r2 } from "./money";
+import { esMes, MESES as MESES_ES, nombreDia, nombrePeriodo, textoEstado } from "./periodo";
+import type { ResumenPeriodo } from "./periodo";
 import type { Datos, ResumenDia, Turno } from "./types";
 
 /**
@@ -491,4 +493,106 @@ export async function descargarCierreExcel(datos: Datos, fecha: string) {
     fontFamily: "Calibri",
     fontSize: 11,
   }).toFile(`CUADRE DIARIO ${fecha}.xlsx`);
+}
+
+/** Resumen de un mes o de un año: una pestaña por compañía y otra por día (o por mes). */
+export function hojasPeriodo(r: ResumenPeriodo): Sheet<never>[] {
+  const titulo = (columnas: number): Row => [
+    txt(nombrePeriodo(r.periodo).toUpperCase(), {
+      fontWeight: "bold",
+      fontSize: 14,
+      align: "center",
+      columnSpan: columnas,
+    }),
+    ...Array(columnas - 1).fill(null),
+  ];
+  const nombre = (s: string) => txt(s.toUpperCase(), { fontWeight: "bold", backgroundColor: VERDE });
+  const totalTxt = (s: string) => txt(s, AMARILLO_NEGRITA);
+  const tabla = (encabezado: string, filas: FilaDia[]): Row[] => {
+    const t = totalesDia(filas);
+    return [
+      [enc(encabezado), enc("IN"), enc("OUT"), enc("PROFIT")],
+      ...filas.map((f): Row => [nombre(f.compania.nombre), num(f.in), num(f.out), num(f.profit, { fontWeight: "bold" })]),
+      [totalTxt("TOTAL"), num(t.in, AMARILLO_NEGRITA), num(t.out, AMARILLO_NEGRITA), num(t.profit, AMARILLO_NEGRITA)],
+    ];
+  };
+  const dato = (etiqueta: string, valor: number): Row => [
+    txt(etiqueta, { fontWeight: "bold", backgroundColor: AZUL, columnSpan: 3 }),
+    null,
+    null,
+    num(valor, { fontWeight: "bold" }),
+  ];
+
+  const compania: Row[] = [
+    titulo(4),
+    ...tabla("COMPANY", r.envios),
+    [],
+    ...tabla("OTROS", r.otros),
+    [],
+    dato("GANANCIA BODEGON", r.total.profit),
+    dato("DEBIA DEPOSITARSE (VALOR REAL)", r.total.valorReal),
+    dato("DEPOSITADO", r.total.deposito),
+    ...(r.total.sinRegistrar ? [dato("DEL DEPOSITADO, SIN REGISTRAR", r.total.sinRegistrar)] : []),
+  ];
+
+  const montos = (x: ResumenPeriodo["total"], estilo: Estilo = {}): Row => [
+    num(x.in, estilo),
+    num(x.out, estilo),
+    num(x.profit, { fontWeight: "bold", ...estilo }),
+    num(x.valorReal, estilo),
+    num(x.deposito, estilo),
+  ];
+  const encMontos = [enc("IN"), enc("OUT"), enc("GANANCIA"), enc("VALOR REAL"), enc("DEPOSITADO")];
+  const delMes = esMes(r.periodo);
+  const detalle: Row[] = delMes
+    ? [
+        titulo(8),
+        [enc("DIA"), ...encMontos, enc("# RECIBO"), enc("ESTADO")],
+        ...r.dias.map((d): Row => [
+          nombre(nombreDia(d.fecha)),
+          ...(d.estado === "sin-turnos" ? Array.from({ length: 5 }, () => vacio()) : montos(d)),
+          txt(d.numero),
+          txt((textoEstado(d) + (d.sinRegistrar ? " · depósito sin registrar" : "")).toUpperCase(), {
+            wrap: true,
+            textColor: d.estado === "cerrado" && !d.sinRegistrar ? "#15803D" : d.estado === "sin-turnos" ? "#808080" : ROJO,
+          }),
+        ]),
+        [totalTxt("TOTAL"), ...montos(r.total, AMARILLO_NEGRITA), vacio(AMARILLO_NEGRITA), vacio(AMARILLO_NEGRITA)],
+      ]
+    : [
+        titulo(8),
+        [enc("MES"), ...encMontos, enc("DIAS CON TURNOS"), enc("DIAS CERRADOS")],
+        ...r.meses.map((m): Row => [
+          nombre(MESES_ES[Number(m.mes.slice(5)) - 1]),
+          ...montos(m),
+          num(m.dias, { format: "0" }),
+          num(m.cerrados, { format: "0", textColor: m.cerrados < m.dias ? ROJO : "#15803D" }),
+        ]),
+        [
+          totalTxt("TOTAL"),
+          ...montos(r.total, AMARILLO_NEGRITA),
+          num(r.meses.reduce((a, m) => a + m.dias, 0), { ...AMARILLO_NEGRITA, format: "0" }),
+          num(r.meses.reduce((a, m) => a + m.cerrados, 0), { ...AMARILLO_NEGRITA, format: "0" }),
+        ],
+      ];
+
+  const ancho = (w: number) => ({ width: w });
+  return [
+    { sheet: "POR COMPANIA", data: compania, columns: [22, 14, 14, 14].map(ancho), stickyRowsCount: 1 },
+    {
+      sheet: delMes ? "POR DIA" : "POR MES",
+      data: detalle,
+      columns: [14, 14, 14, 14, 14, 14, 18, delMes ? 38 : 16].map(ancho),
+      orientation: "landscape",
+      stickyRowsCount: 2,
+    },
+  ];
+}
+
+export async function descargarPeriodoExcel(r: ResumenPeriodo) {
+  const { default: writeExcelFile } = await import("write-excel-file/browser");
+  await writeExcelFile(hojasPeriodo(r), {
+    fontFamily: "Calibri",
+    fontSize: 11,
+  }).toFile(`RESUMEN ${nombrePeriodo(r.periodo).toUpperCase()}.xlsx`);
 }

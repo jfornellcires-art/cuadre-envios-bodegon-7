@@ -19,6 +19,9 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
    - *DIA › Cerrar día* (abajo a la derecha): muestra lo que falta (OUT, bolsas, depósito, comprobación), guarda, comprueba en la nube que quedó
      guardado y vuelve al Panel. El día queda fijo; *Reabrir día* permite corregirlo. Con turnos abiertos no se puede cerrar.
+   - *Mes y año › Resumen del mes* y *Resumen anual*: IN, OUT y PROFIT por compañía, una fila por día (o por mes) con ganancia, Valor Real,
+     depositado y si el día quedó cerrado, y su Excel. Suma los mismos números de DIA, sin fórmulas propias. Al tocar un día abre DIA.
+     Lee la nube solo al entrar, al cambiar de periodo o con *Actualizar*.
    - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
    - *Espacio en la nube:* *PIN y respaldo* muestra cuánto ocupa la base de datos y el Panel de hoy avisa al llegar al 90% de 500 MB (el máximo por base en el plan gratis de Cloudflare; los 5 GB son el total de la cuenta).

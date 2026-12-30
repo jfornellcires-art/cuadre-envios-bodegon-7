@@ -27,6 +27,8 @@ const HORAS_SESION_DEV = 12
 const MAX_FALLOS = 5
 /** Días que se pueden pedir de una vez en /api/estado. */
 const MAX_DIAS = 10
+/** Días que se pueden pedir en /api/periodo: un año. */
+const MAX_DIAS_PERIODO = 366
 const BLOQUEO_MS = 5 * 60 * 1000
 /** Autorizar una PC nueva con el PIN se hace desde internet: tras 5 fallos se bloquea 24 h (el código de 6 cifras sigue sirviendo). */
 const BLOQUEO_EQUIPO_MS = 24 * 60 * 60 * 1000
@@ -404,6 +406,24 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
   }
 
   if (!esAdmin) return error(403, 'Solo la encargada puede hacer esto')
+
+  // Un mes o un año, para el resumen. Se lee solo al pedirlo y por el índice de fecha (D1 cobra por fila leída).
+  // Los valores ya están guardados en JSON: se juntan sin abrirlos, para no gastar el tiempo de CPU del Worker.
+  if (metodo === 'GET' && ruta === 'periodo') {
+    const q = new URL(request.url).searchParams
+    const desde = q.get('desde')
+    const hasta = q.get('hasta')
+    if (!fechaValida(desde) || !fechaValida(hasta)) return error(400, 'Fechas inválidas')
+    const largo = (Date.parse(hasta) - Date.parse(desde)) / 864e5 + 1
+    if (!(largo >= 1 && largo <= MAX_DIAS_PERIODO)) return error(400, 'Fechas inválidas')
+    const leer = (tabla: 'turnos' | 'resumenes') =>
+      db.prepare(`SELECT valor FROM ${tabla} WHERE fecha BETWEEN ?1 AND ?2 ORDER BY fecha`).bind(desde, hasta).all<{ valor: string }>()
+    const [turnos, resumenes, cfg] = await Promise.all([leer('turnos'), leer('resumenes'), leerConfig(db)])
+    const lista = (r: { results: { valor: string }[] }) => `[${r.results.map((x) => x.valor).join(',')}]`
+    return new Response(`{"companias":${JSON.stringify(cfg.companias)},"turnos":${lista(turnos)},"resumenes":${lista(resumenes)}}`, {
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    })
+  }
 
   // Espacio usado: D1 informa el tamaño de la base en cada consulta.
   if (metodo === 'GET' && ruta === 'espacio') {

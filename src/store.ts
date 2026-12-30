@@ -304,6 +304,31 @@ export function useNube() {
     return conPendientes(r.datos, cola.current.values(), aSesion(r.sesion), null)
   }, [esperarGuardado])
 
+  /** Trae un mes o un año para el resumen. Solo al pedirlo: no se refresca ni queda en `datos`. */
+  const leerPeriodo = useCallback(
+    async (desde: string, hasta: string): Promise<Datos> => {
+      await esperarGuardado()
+      const r = await api<Pick<Datos, 'companias' | 'turnos'> & { resumenes: ResumenDia[] }>(`periodo?desde=${desde}&hasta=${hasta}`)
+      const nube: Datos = {
+        version: 1,
+        companias: r.companias,
+        operadoras: [],
+        turnos: r.turnos,
+        resumenes: Object.fromEntries(r.resumenes.map((x) => [x.fecha, x])),
+        pinAdmin: '',
+      }
+      const s = sesionRef.current
+      if (!s) return nube
+      // Lo escrito en esta PC que todavía no llega a la nube también cuenta, si es de esas fechas.
+      const suyos = [...cola.current.values()].filter((p) => {
+        const f = fechaDe(p)
+        return f !== null && f >= desde && f <= hasta
+      })
+      return conPendientes(nube, suyos, s, null)
+    },
+    [esperarGuardado],
+  )
+
   useEffect(() => {
     if (localStorage.getItem(CLAVE_TOKEN)) void recargar()
   }, [recargar])
@@ -579,6 +604,7 @@ export function useNube() {
     recargar,
     verDia,
     leerTodo,
+    leerPeriodo,
     esperarGuardado,
     guardarComprobado,
     iniciar,
