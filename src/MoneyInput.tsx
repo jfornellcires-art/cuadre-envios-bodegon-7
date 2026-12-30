@@ -3,7 +3,10 @@ import { flushSync } from 'react-dom'
 import { leerMonto, usd } from './money'
 
 interface Props {
+  /** Monto escrito y guardado. */
   value: number
+  /** Monto a mostrar cuando no se está escribiendo (p. ej. ya rebajado). Al entrar se ve lo escrito. */
+  mostrar?: number
   onChange: (n: number) => void
   disabled?: boolean
   label?: string
@@ -17,7 +20,7 @@ export const AVISO_MONTO_MAL = 'Hay un monto en rojo que no se entiende y no se 
  * Campo de dinero. Deja escribir libremente y al salir guarda el número y lo muestra ordenado ($1,250.00).
  * Si no se entiende lo escrito, queda en rojo y no se guarda.
  */
-export function MoneyInput({ value, onChange, disabled, label }: Props) {
+export function MoneyInput({ value, mostrar = value, onChange, disabled, label }: Props) {
   /** Lo que se está escribiendo; null = se muestra el monto guardado. */
   const [texto, setTexto] = useState<string | null>(null)
   const [mal, setMal] = useState(false)
@@ -50,8 +53,9 @@ export function MoneyInput({ value, onChange, disabled, label }: Props) {
         inputMode="decimal"
         aria-label={label}
         aria-invalid={mal}
-        value={texto ?? (value ? usd(value) : '')}
+        value={texto ?? (mostrar ? usd(mostrar) : '')}
         disabled={disabled}
+        title={mostrar !== value ? `Escrito: ${usd(value)}` : undefined}
         placeholder="0"
         onFocus={(e) => {
           if (mal) return

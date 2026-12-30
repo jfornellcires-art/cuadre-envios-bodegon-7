@@ -3,6 +3,8 @@ import {
   ETIQUETA_ESTADO,
   LINEA_VACIA,
   cashLinea,
+  cashNetoLinea,
+  debitoNetoLinea,
   companiasVisibles,
   conCobro,
   cuadreTurno,
@@ -98,15 +100,15 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       )}
 
       <p className="hint no-print">
-        Por cada compañía escriba lo cobrado en cash y con débito / tarjeta (con fee), las entregas (pagos en
-        cash a clientes) y los cancelados. El total sale solo, ya sin entregas ni cancelados. El IN de DIA no
-        se rebaja.
+        Por cada compañía escriba lo cobrado en cash y con débito / tarjeta (con fee), las entregas y los
+        cancelados. Al salir del cuadro, el cash y el débito se ven ya con esas restas; al tocarlo se ve lo
+        que se escribió.
       </p>
       <table className="grid turno">
         <thead>
           <tr>
             <th>Compañía</th>
-            <th>Total (ya rebajado)</th>
+            <th>Total (cash + débito)</th>
             <th>Cash / débito</th>
             <th>Entregas</th>
             <th>Cancelados</th>
@@ -127,6 +129,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                       <MoneyInput
                         label={`Cash ${co.nombre}`}
                         value={cashLinea(l)}
+                        mostrar={cashNetoLinea(l)}
                         disabled={!editable}
                         onChange={(v) => editarLinea(co.id, (x) => conCobro(x, 'cash', v))}
                       />
@@ -137,6 +140,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                         <MoneyInput
                           label={`Débito ${co.nombre}`}
                           value={l.debitos}
+                          mostrar={debitoNetoLinea(l)}
                           disabled={!editable}
                           onChange={(v) => editarLinea(co.id, (x) => conCobro(x, 'debito', v))}
                         />
