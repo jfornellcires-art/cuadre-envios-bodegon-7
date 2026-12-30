@@ -380,3 +380,52 @@ export function unirTurnos(base: Turno[], nuevos: Turno[]): Turno[] {
   lista.push(...nuevos.filter((t) => !estan.has(t.id)))
   return lista.sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
+
+export interface PendientesDia {
+  /** No dejan cerrar el día. */
+  errores: string[]
+  /** Dejan cerrar, pero hay que confirmar. */
+  avisos: string[]
+}
+
+/** Lo que falta en DIA antes de cerrar el día. */
+export function pendientesDia(
+  companias: Compania[],
+  turnosDelDia: Turno[],
+  resumen: ResumenDia,
+  usd: (n: number) => string,
+): PendientesDia {
+  const errores: string[] = []
+  const avisos: string[] = []
+  const nombre = (id: string) => companias.find((c) => c.id === id)?.nombre ?? id
+  const abiertos = turnosDelDia.filter((t) => t.estado === 'abierto').length
+  if (abiertos) errores.push(`Hay ${abiertos} turno(s) abierto(s). Ciérrelos primero.`)
+
+  const sinOut = filasDia(companias, turnosDelDia, resumen).filter((f) => f.in !== 0 && f.out === 0)
+  if (sinOut.length) avisos.push(`Sin OUT: ${sinOut.map((f) => f.compania.nombre).join(', ')}.`)
+
+  const sinRegistrar = bolsasDelDia(companias, turnosDelDia, resumen).filter(
+    (b) => !b.registrada && cashBolsa(b, turnosDelDia, resumen) !== 0,
+  )
+  if (sinRegistrar.length) avisos.push(`Bolsas sin registrar: ${sinRegistrar.map((b) => nombre(b.companiaId)).join(', ')}.`)
+
+  const valorReal = depositoCalculado(companias, turnosDelDia, resumen).total
+  if (!resumen.deposito) {
+    if (valorReal !== 0) avisos.push(`Falta escribir el Depósito del Bodegón (Valor Real: ${usd(valorReal)}).`)
+  } else {
+    if (r2(resumen.deposito - valorReal) !== 0)
+      avisos.push(`El Depósito del Bodegón (${usd(resumen.deposito)}) es distinto al Valor Real (${usd(valorReal)}).`)
+    if (!resumen.depositoRegistrado) avisos.push('El Depósito del Bodegón está sin registrar.')
+  }
+
+  const dif = comprobarBolsas(companias, turnosDelDia, resumen).diferencia
+  if (!abiertos && Math.abs(dif) >= 0.005)
+    avisos.push(`La comprobación de las bolsas no cuadra: ${dif > 0 ? 'sobran' : 'faltan'} ${usd(Math.abs(dif))}.`)
+  return { errores, avisos }
+}
+
+/** ¿Cambiaron los turnos después de cerrar el día? */
+export const cambioTrasCierre = (resumen: ResumenDia | undefined, turnosDelDia: Turno[]) =>
+  !!resumen?.cerrado &&
+  (turnosDelDia.some((t) => t.estado === 'abierto') ||
+    r2(turnosDelDia.reduce((a, t) => a + cuadreTurno(t).totalRecibos, 0)) !== resumen.cerrado.recibos)

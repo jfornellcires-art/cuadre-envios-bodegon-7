@@ -232,3 +232,12 @@ button.bolsa-calc {
 /* DIA: observaciones por compañía */
 .dia td.obs { min-width: 180px; white-space: normal; }
 .dia td.obs input { width: 100%; box-sizing: border-box; }
+
+/* DIA: comprobación a la izquierda y cierre del día a la derecha */
+fieldset.fijo { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pie-dia { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.cerrar-dia { flex: 0 1 380px; border: 1px solid var(--borde); border-left: 5px solid var(--marca-dorado); border-radius: 8px; padding: 12px 14px; margin-top: 16px; }
+.cerrar-dia h3 { margin-top: 0; }
+.cerrar-dia ul { margin: 6px 0; padding-left: 20px; }
+.cerrar-dia.cerrado { border-left-color: var(--marca-verde); }
+.dia-cerrado { color: var(--marca-verde); font-weight: 700; }

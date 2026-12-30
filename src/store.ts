@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { hoy } from './money'
-import type { Datos } from './types'
+import type { Datos, ResumenDia } from './types'
 
 /**
  * Capa de datos v2: todo se guarda en la nube (Cloudflare D1) a través de /api.
@@ -288,6 +288,31 @@ export function useNube() {
     [enviar],
   )
 
+  /**
+   * Guarda el resumen de un día y lo vuelve a leer de la nube para comprobar que quedó completo.
+   * Da error si algo no quedó guardado.
+   */
+  const guardarComprobado = useCallback(
+    async (r: ResumenDia) => {
+      await esperarGuardado()
+      enviando.current++
+      guardados.current++
+      try {
+        await api(`resumenes/${r.fecha}`, 'PUT', r)
+        const leido = (await api<{ datos: Datos }>(`estado?dias=${r.fecha}`)).datos.resumenes[r.fecha]
+        if (JSON.stringify(leido) !== JSON.stringify(r)) throw new Error('Lo guardado no coincide con la pantalla.')
+        if (ref.current) {
+          ref.current = { ...ref.current, resumenes: { ...ref.current.resumenes, [r.fecha]: r } }
+          setDatos(ref.current)
+        }
+      } finally {
+        enviando.current--
+      }
+      if (releer.current && enviando.current === 0) void recargar()
+    },
+    [esperarGuardado, recargar],
+  )
+
   const iniciar = useCallback(
     async (quien: string, pin: string) => {
       await (quien === DESARROLLADOR ? entrarDev(pin) : entrar(quien, pin))
@@ -354,6 +379,7 @@ export function useNube() {
     verDia,
     leerTodo,
     esperarGuardado,
+    guardarComprobado,
     iniciar,
     salir,
     desbloquear,

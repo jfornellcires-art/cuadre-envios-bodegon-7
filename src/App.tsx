@@ -32,6 +32,7 @@ export default function App() {
     verDia,
     leerTodo,
     esperarGuardado,
+    guardarComprobado,
     iniciar,
     salir,
     desbloquear,
@@ -72,6 +73,14 @@ export default function App() {
   const irDesdeMenu = (s: Seccion) => {
     setDiaPanel(null)
     ir(s)
+  }
+
+  const cierre = {
+    guardarComprobado,
+    onDiaCerrado: (fecha: string) => {
+      setDiaPanel(fecha === hoy() ? null : fecha)
+      ir('inicio')
+    },
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
@@ -201,11 +210,12 @@ export default function App() {
                 fechaInicial={diaPanel}
                 dias={dias}
                 verDia={verDia}
+                {...cierre}
                 irAbiertos={() => ir('turnos/abiertos')}
               />
             )}
             {esAdmin && actual === 'resumen/dia' && (
-              <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} dias={dias} verDia={verDia} />
+              <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} dias={dias} verDia={verDia} {...cierre} />
             )}
             {esAdmin && actual === 'turnos/abiertos' && (
               <Historial {...{ dias, verDia, leerTodo }} key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />
