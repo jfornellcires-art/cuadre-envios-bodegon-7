@@ -1,5 +1,6 @@
-import { usd } from './money'
-import type { Compania, Operadora, ResumenDia, Turno } from './types'
+import { cashLinea, LINEA_VACIA } from './calc'
+import { r2, usd } from './money'
+import type { Compania, LineaTurno, Operadora, ResumenDia, Turno } from './types'
 
 /**
  * Cambios que todavía no llegan a la nube. Se guardan en esta PC (localStorage) hasta que la nube confirma,
@@ -26,6 +27,20 @@ type Objeto = Record<string, unknown>
 const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v)
 const conId = (v: unknown): v is { id: string }[] => Array.isArray(v) && v.every((x) => esObjeto(x) && typeof x.id === 'string')
 
+/**
+ * La operadora escribe cash y débito, pero se guarda total y débito. Para comparar o unir una línea se usa
+ * lo que se escribió; si no, el cash de un equipo y el débito de otro darían un total equivocado.
+ */
+const esLinea = (v: unknown): v is LineaTurno => esObjeto(v) && 'recibos' in v && 'debitos' in v
+const aEscrito = (l: LineaTurno): Objeto => {
+  const { recibos: _, ...resto } = l
+  return { ...resto, cobroCash: cashLinea(l) }
+}
+const deEscrito = ({ cobroCash, ...resto }: Objeto): Objeto => ({
+  ...resto,
+  recibos: r2(Number(cobroCash || 0) + Number(resto.debitos || 0)),
+})
+
 /** Compara sin importar el orden de los campos. Un campo sin valor es igual a no tenerlo. */
 export function igual(a: unknown, b: unknown): boolean {
   if (a === b) return true
@@ -41,6 +56,8 @@ export function igual(a: unknown, b: unknown): boolean {
 export function unir(base: unknown, mio: unknown, nube: unknown): unknown {
   if (igual(mio, base)) return nube
   if (igual(nube, base)) return mio
+  if (esLinea(mio) && esLinea(nube))
+    return deEscrito(unir(aEscrito(esLinea(base) ? base : LINEA_VACIA), aEscrito(mio), aEscrito(nube)) as Objeto)
   if (esObjeto(mio) && esObjeto(nube)) {
     const b = esObjeto(base) ? base : {}
     const r: Objeto = {}
@@ -69,7 +86,7 @@ export function conflicto(p: Pendiente, nube: unknown): string {
 }
 
 const ETIQUETAS: Record<string, string> = {
-  recibos: 'Total',
+  cobroCash: 'Cash',
   debitos: 'Débito',
   entregas: 'Entregas',
   cancelados: 'Cancelados cash',
@@ -99,6 +116,8 @@ export function cambios(p: Pendiente, companias: Compania[]): string[] {
         const co = companias.find((c) => c.id === (x as unknown as Objeto).companiaId)?.nombre
         recorrer(previos.find((y) => y.id === x.id), x, [...ruta, ...(co ? [co] : [])])
       }
+    } else if (esLinea(b)) {
+      recorrer(esLinea(a) ? aEscrito(a) : undefined, aEscrito(b), ruta)
     } else if (esObjeto(b)) {
       for (const k of Object.keys(b)) {
         const n = nombre(k)

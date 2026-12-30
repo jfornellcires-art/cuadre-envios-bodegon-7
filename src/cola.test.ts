@@ -8,8 +8,15 @@ const P = (base: unknown, doc: unknown, clave = 'turnos/t'): Pendiente => ({ cla
 
 describe('unir', () => {
   it('conserva lo de aquí y lo que cambió otro equipo', () => {
-    const r = unir(T({ ria: L(1) }), T({ ria: L(5) }), T({ ria: L(1, 9), maxi: L(3) }))
-    expect(igual(r, T({ ria: L(5, 9), maxi: L(3) }))).toBe(true)
+    const r = unir(T({ ria: L(1) }), T({ ria: L(5) }), T({ ria: L(10, 9), maxi: L(3) }))
+    expect(igual(r, T({ ria: L(14, 9), maxi: L(3) }))).toBe(true)
+  })
+  it('une el cash de un equipo con el débito de otro sin perder ninguno', () => {
+    // Aquí cash 100 → 150; en la nube otro equipo puso débito 50 → total 200, no 150.
+    const r = unir(T({ ria: L(100) }), T({ ria: L(150) }), T({ ria: L(150, 50) }))
+    expect(igual(r, T({ ria: L(200, 50) }))).toBe(true)
+    // Línea que no existía antes: el 0 de aquí no borra el débito de la nube.
+    expect(igual(unir(T({}), T({ ria: L(150) }), T({ ria: L(50, 50) })), T({ ria: L(200, 50) }))).toBe(true)
   })
   it('en el mismo campo vale lo de aquí', () => expect(unir({ a: 1 }, { a: 2 }, { a: 3 })).toEqual({ a: 2 }))
   it('un turno nuevo que no está en la nube queda igual', () => expect(unir(null, T({}), undefined)).toEqual(T({})))
@@ -35,7 +42,7 @@ describe('conflicto', () => {
 
 it('lista los montos cambiados con su compañía', () => {
   expect(cambios(P(T({ ria: L(1, 2) }), T({ ria: L(1250.5, 2) }, 'abierto', { efectivoContado: 40 })), COMPANIAS_INICIALES)).toEqual([
-    'Ria · Total: $1,250.50',
+    'Ria · Cash: $1,248.50',
     'Efectivo contado: $40.00',
   ])
 })

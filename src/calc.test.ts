@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
+import { cashLinea, conCobro, LINEA_VACIA, companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -155,9 +155,9 @@ describe('revisarCierre', () => {
     expect(revisarCierre(t, COMPANIAS_INICIALES).errores).toContain('Falta el efectivo contado al cierre.')
   })
 
-  it('no deja cerrar si el débito es mayor que el total', () => {
+  it('no deja cerrar si el cash de una compañía da negativo', () => {
     const t = turno({ efectivoContado: 50, lineas: ria(100, 150) })
-    expect(revisarCierre(t, COMPANIAS_INICIALES).errores[0]).toMatch(/^En Ria el débito \(150.00\) es mayor que el total/)
+    expect(revisarCierre(t, COMPANIAS_INICIALES).errores[0]).toMatch(/^En Ria el cash está en negativo \(-\d+\.00\)/)
   })
 
   it('un turno cuadrado no tiene avisos', () => {
@@ -313,6 +313,22 @@ describe('depósito del Bodegón (Valor Real)', () => {
     const t = turno({ lineas: { intermex: { recibos: 1000, debitos: 0, cancelados: 0 }, boss: { recibos: 200, debitos: 0, cancelados: 0 } } })
     const r: ResumenDia = { fecha: t.fecha, out: { intermex: 950, boss: 180 }, deposito: 240, bolsas: [] }
     expect(depositoCalculado(COMPANIAS_INICIALES, [t], r)).toEqual({ ganancia: 70, outOtros: 180, total: 250 })
+  })
+})
+
+describe('cash y débito por compañía', () => {
+  it('el total es cash + débito, en cualquier orden', () => {
+    const a = conCobro(conCobro(LINEA_VACIA, 'cash', 871.73), 'debito', 4460.61)
+    const b = conCobro(conCobro(LINEA_VACIA, 'debito', 4460.61), 'cash', 871.73)
+    expect(a).toEqual({ ...LINEA_VACIA, recibos: 5332.34, debitos: 4460.61 })
+    expect(b).toEqual(a)
+  })
+  it('un turno ya guardado muestra cash = total − débito, y al corregir uno el otro no cambia', () => {
+    const l = { recibos: 5332.34, debitos: 4460.61, cancelados: 5, entregas: 7 }
+    expect(cashLinea(l)).toBe(871.73)
+    const m = conCobro(l, 'debito', 4000)
+    expect(m).toEqual({ recibos: 4871.73, debitos: 4000, cancelados: 5, entregas: 7 })
+    expect(cashLinea(m)).toBe(871.73)
   })
 })
 

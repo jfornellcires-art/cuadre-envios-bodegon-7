@@ -1,7 +1,7 @@
 # Diseño: app de cuadre de envíos (Bodegón #7)
 
 ## Objetivo y alcance v1
-Cada operadora abre su turno, entra a mano el total y el débito de cada compañía y al cerrar ve si le sobra o le falta
+Cada operadora abre su turno, entra a mano el cash y el débito de cada compañía (el total se suma solo) y al cerrar ve si le sobra o le falta
 dinero. La encargada ve el resumen del día con el formato de las pestañas CUADRE DIARIO y DIA de la hoja actual.
 
 - Turno = desde que la operadora lo abre hasta que lo cierra (no hay horario fijo).
@@ -23,7 +23,7 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
 | Compañía | nombre, tipo (envío/servicio), tiene débitos, tiene cancelados, activa |
 | Operadora | nombre, PIN, activa |
 | Turno | operadora, fecha, apertura, cierre, fondo inicial, efectivo contado, estado, notas |
-| Línea del turno | compañía, total (recibos = cash + débito, con fee), débito, entregas (pagos en cash), cancelados — todo a mano |
+| Línea del turno | compañía, cash y débito (a mano; se guarda total = cash + débito, con fee, y débito), entregas (pagos en cash) y cancelados, a mano |
 | Resumen del día | OUT por compañía, depósito, bolsas (compañía, cash, # bolsa, contó, verificado, notas) |
 
 ## Cálculo del cuadre
