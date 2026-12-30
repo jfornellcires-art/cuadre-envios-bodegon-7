@@ -1,5 +1,5 @@
 import { useInstalar } from './instalar'
-import { VERSION_ACTUAL, fechaVersion, nombreVersion, useHayVersionNueva } from './version'
+import { VERSION_ACTUAL, fechaVersion, nombreVersion } from './version'
 
 export type Seccion =
   | 'inicio'
@@ -94,13 +94,15 @@ interface Props {
   /** false = las secciones de encargada se muestran con candado. */
   encargadaAbierta: boolean
   actual: Seccion
+  /** El aviso y el botón de actualizar salen arriba de la página. */
+  hayVersionNueva: boolean
   abierto: boolean
   onIr: (s: Seccion) => void
   onCerrar: () => void
 }
 
 /** Menú lateral con submenús. En el celular se abre con el botón ☰. */
-export function Menu({ vista, encargadaAbierta, actual, abierto, onIr, onCerrar }: Props) {
+export function Menu({ vista, encargadaAbierta, actual, hayVersionNueva, abierto, onIr, onCerrar }: Props) {
   return (
     <>
       {abierto && <div className="velo no-print" onClick={onCerrar} />}
@@ -126,15 +128,14 @@ export function Menu({ vista, encargadaAbierta, actual, abierto, onIr, onCerrar 
             ))}
           </div>
         ))}
-        <PieVersion />
+        <PieVersion nueva={hayVersionNueva} />
       </nav>
     </>
   )
 }
 
 /** Abajo del menú: qué versión tiene cargada este equipo y aviso si ya hay una más nueva. */
-function PieVersion() {
-  const nueva = useHayVersionNueva()
+function PieVersion({ nueva }: { nueva: boolean }) {
   const instalar = useInstalar()
   const v = VERSION_ACTUAL
   return (
@@ -142,9 +143,7 @@ function PieVersion() {
       <div className="pv-nombre">{nombreVersion(v)}</div>
       <div className="pv-fecha">Publicada {fechaVersion(v.fecha)}</div>
       {nueva ? (
-        <button className="pv-actualizar" onClick={() => location.reload()}>
-          ⟳ Hay una versión nueva. Actualizar
-        </button>
+        <div>Hay una versión nueva</div>
       ) : (
         <div className="pv-ok">✓ Al día</div>
       )}

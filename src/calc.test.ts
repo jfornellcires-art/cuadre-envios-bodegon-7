@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -346,5 +346,14 @@ describe('cancelados por débito', () => {
     const c = comprobarBolsas(COMPANIAS_INICIALES, [base(0, 63)], undefined)
     expect(c.porTurnos).toBe(1.97)
     expect(c.resto).toBe(0)
+  })
+})
+
+describe('unirTurnos', () => {
+  it('vale el turno más nuevo, agrega los que faltan y ordena por fecha', () => {
+    const t = (id: string, fecha: string, notas = '') => ({ id, fecha, notas }) as unknown as Turno
+    const r = unirTurnos([t('a', '2026-12-01'), t('b', '2026-12-29')], [t('a', '2026-12-01', 'corregido'), t('c', '2026-12-10')])
+    expect(r.map((x) => x.id)).toEqual(['a', 'c', 'b'])
+    expect(r[0].notas).toBe('corregido')
   })
 })

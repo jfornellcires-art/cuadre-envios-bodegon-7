@@ -87,8 +87,6 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .menu .pie-version { border-top: 1px solid rgba(255, 255, 255, 0.18); margin-top: 6px; padding: 6px 8px 2px; font-size: 0.75rem; line-height: 1.35; color: rgba(255, 255, 255, 0.8); }
 .menu .pie-version .pv-nombre { color: var(--marca-dorado); font-weight: 700; }
 .menu .pie-version .pv-ok { color: rgba(255, 255, 255, 0.7); }
-.menu .pie-version button.pv-actualizar { margin-top: 4px; padding: 4px 8px; background: var(--marca-dorado); color: var(--marca-verde); font-weight: 700; font-size: 0.8rem; text-align: center; }
-.menu .pie-version button.pv-actualizar:hover { background: #fff; }
 .menu .pie-version button.pv-instalar { margin-top: 6px; padding: 4px 8px; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); font-size: 0.8rem; text-align: center; }
 .menu .pie-version button.pv-instalar:hover { background: var(--marca-verde-claro); }
 .titulo-seccion { margin: 4px 0 12px; }
@@ -179,6 +177,8 @@ th small.horario { display: block; font-weight: normal; font-size: 0.75em; opaci
 .renombrar input { flex: 1; min-width: 140px; }
 .acciones-fila { white-space: nowrap; }
 .acciones-fila button + button { margin-left: 6px; }
+.aviso-version { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; background: var(--marca-dorado); color: var(--marca-verde); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.aviso-version button { background: var(--marca-verde); color: #fff; font-weight: 700; }
 .aviso-equipo { background: #fff6d6; border: 1px solid var(--marca-dorado); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .aviso-equipo span { flex: 1; }
 .aviso-espacio { background: #fdecec; border-color: var(--rojo); }

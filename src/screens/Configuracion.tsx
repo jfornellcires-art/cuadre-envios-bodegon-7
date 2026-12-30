@@ -11,13 +11,18 @@ import {
   textoEspacio,
   type Espacio,
 } from "../store";
+import type { RespaldoAuto } from "../respaldo";
 import { ConfigDesarrollador } from "./AccesoDesarrollador";
+import { RespaldoPC } from "./RespaldoPC";
 import type { Compania, Datos, Operadora } from "../types";
 
 interface Props {
   datos: Datos;
   actualizar: (fn: (d: Datos) => Datos) => void;
   recargar: () => Promise<void>;
+  /** Todos los días: hace falta para saber si algo está en uso y para el respaldo. */
+  leerTodo: () => Promise<Datos>;
+  respaldo: RespaldoAuto;
   parte: "operadoras" | "companias" | "cuenta";
 }
 
@@ -81,7 +86,14 @@ function EspacioUsado() {
   );
 }
 
-export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
+export function Configuracion({
+  datos,
+  actualizar,
+  recargar,
+  leerTodo,
+  respaldo,
+  parte,
+}: Props) {
   const [v1, setV1] = useState(datosV1);
   const [nuevaOp, setNuevaOp] = useState("");
   const [nuevaCo, setNuevaCo] = useState("");
@@ -94,17 +106,28 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
         o.id === id ? { ...o, ...cambio } : o,
       ),
     }));
-  const companiaEnUso = (id: string) =>
-    datos.turnos.some((t) => {
+  /** Todos los días guardados, o null (con aviso) si no se pudieron leer. */
+  const todo = async (para: string) => {
+    try {
+      return await leerTodo();
+    } catch {
+      window.alert(`No hay conexión con el servidor. No se puede ${para}.`);
+      return null;
+    }
+  };
+  const companiaEnUso = (completo: Datos, id: string) =>
+    completo.turnos.some((t) => {
       const l = t.lineas[id];
       return !!l && (l.recibos || l.debitos || l.cancelados || l.canceladosDebito || l.entregas);
     }) ||
-    Object.values(datos.resumenes).some(
+    Object.values(completo.resumenes).some(
       (r) => !!r.out[id] || r.bolsas.some((b) => b.companiaId === id),
     );
 
-  const eliminarCo = (c: Compania) => {
-    if (companiaEnUso(c.id)) {
+  const eliminarCo = async (c: Compania) => {
+    const completo = await todo(`eliminar ${c.nombre}`);
+    if (!completo) return;
+    if (companiaEnUso(completo, c.id)) {
       if (
         window.confirm(
           `${c.nombre} tiene montos guardados en turnos anteriores, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Dejará de salir en los turnos nuevos, pero se mantiene en los reportes viejos.`,
@@ -120,8 +143,10 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
       }));
   };
 
-  const eliminarOp = (o: Operadora) => {
-    if (datos.turnos.some((t) => t.operadoraId === o.id)) {
+  const eliminarOp = async (o: Operadora) => {
+    const completo = await todo(`eliminar a ${o.nombre}`);
+    if (!completo) return;
+    if (completo.turnos.some((t) => t.operadoraId === o.id)) {
       if (
         window.confirm(
           `${o.nombre} tiene turnos guardados, por eso no se puede borrar sin dañar el historial.\n\n¿Desactivarla? Ya no podrá entrar, pero sus turnos se mantienen.`,
@@ -284,7 +309,7 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
                     />
                   </td>
                   <td>
-                    <button onClick={() => eliminarOp(o)}>Eliminar</button>
+                    <button onClick={() => void eliminarOp(o)}>Eliminar</button>
                   </td>
                 </tr>
               ))}
@@ -365,7 +390,7 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
                     />
                   </td>
                   <td>
-                    <button onClick={() => eliminarCo(c)}>Eliminar</button>
+                    <button onClick={() => void eliminarCo(c)}>Eliminar</button>
                   </td>
                 </tr>
               ))}
@@ -395,7 +420,12 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
           </p>
           <EspacioUsado />
           <div className="acciones">
-            <button onClick={() => descargarRespaldo(datos)}>
+            <button
+              onClick={async () => {
+                const completo = await todo("descargar el respaldo");
+                if (completo) descargarRespaldo(completo);
+              }}
+            >
               Descargar respaldo
             </button>
             <button onClick={() => archivo.current?.click()}>
@@ -415,6 +445,8 @@ export function Configuracion({ datos, actualizar, recargar, parte }: Props) {
           </div>
         </div>
       )}
+
+      {parte === "cuenta" && <RespaldoPC respaldo={respaldo} />}
 
       {parte === "cuenta" && <ConfigDesarrollador />}
     </>

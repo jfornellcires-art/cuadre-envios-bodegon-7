@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Menu, esDeEncargada, seccionPermitida, tituloDe, type Seccion, type VistaMenu } from './Menu'
 import { DESARROLLADOR, EVENTO_EQUIPO_NO, estadoEquipo, useNube } from './store'
+import { hoy } from './money'
+import { useRespaldoAuto } from './respaldo'
+import { useActualizacion } from './version'
 import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
 import { Inicio } from './screens/Inicio'
@@ -17,8 +20,23 @@ import { Equipos } from './screens/Equipos'
 const leerSeccion = (): Seccion | null => (window.location.hash.slice(1) as Seccion) || null
 
 export default function App() {
-  const { datos, sesion, operadoraBase, cargando, aviso, actualizar, recargar, iniciar, salir, desbloquear, bloquear } =
-    useNube()
+  const {
+    datos,
+    dias,
+    sesion,
+    operadoraBase,
+    cargando,
+    aviso,
+    actualizar,
+    recargar,
+    verDia,
+    leerTodo,
+    esperarGuardado,
+    iniciar,
+    salir,
+    desbloquear,
+    bloquear,
+  } = useNube()
   const [seccion, setSeccion] = useState<Seccion | null>(leerSeccion)
   const [menuAbierto, setMenuAbierto] = useState(false)
   // Día que se ve en el Panel; null = hoy. Vive aquí para que el botón Atrás vuelva al mismo día.
@@ -57,6 +75,7 @@ export default function App() {
   }
 
   const esAdmin = sesion?.tipo === 'admin' && !!datos
+  const respaldo = useRespaldoAuto(esAdmin, leerTodo)
   const esDev = sesion?.tipo === 'admin' && !!sesion.dev
   // Operadora de este equipo: la que entró, o la que desbloqueó el menú de encargada.
   const base = sesion?.tipo === 'operadora' ? sesion.operadoraId : operadoraBase
@@ -72,6 +91,10 @@ export default function App() {
       : esDev
         ? 'Desarrollador'
         : 'Encargada'
+
+  // Se actualiza sola solo si no se pierde nada: viendo hoy, sin avisos de guardado y sin operadora escogida a mano.
+  const enHoy = dias.every((d) => d === hoy())
+  const actualizacion = useActualizacion(enHoy && !aviso && actual !== 'turnos/cuadrar', esperarGuardado)
 
   return (
     <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
@@ -100,6 +123,24 @@ export default function App() {
           </div>
         )}
       </header>
+
+      {actualizacion.hay && (
+        <div className="aviso-version no-print" role="status">
+          <span>
+            <strong>Hay una versión nueva de la app.</strong> Se actualiza sola cuando nadie esté escribiendo.
+          </span>
+          <button onClick={() => void actualizacion.ahora()}>⟳ Actualizar ahora</button>
+        </div>
+      )}
+
+      {esAdmin && respaldo.carpeta && respaldo.problema && (
+        <div className="aviso-equipo no-print" role="alert">
+          <span>
+            ⚠️ <strong>El respaldo automático de esta PC está detenido.</strong> {respaldo.problema}
+          </span>
+          <button onClick={() => void respaldo.reactivar()}>Reactivar</button>
+        </div>
+      )}
 
       {equipoOk === null && <p className="card">Cargando…</p>}
 
@@ -134,7 +175,7 @@ export default function App() {
 
       {equipoOk && !cargando && datos && sesion && (
         <div className="cuerpo">
-          <Menu vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={irDesdeMenu} onCerrar={() => setMenuAbierto(false)} />
+          <Menu hayVersionNueva={actualizacion.hay} vista={vista} encargadaAbierta={esAdmin} actual={actual} abierto={menuAbierto} onIr={irDesdeMenu} onCerrar={() => setMenuAbierto(false)} />
           <main>
             <h2 className="titulo-seccion no-print">{actual === 'inicio' && diaPanel ? 'Panel del día' : tituloDe(actual)}</h2>
             {pidePin && <PinEncargada onDesbloquear={desbloquear} />}
@@ -142,7 +183,7 @@ export default function App() {
               <MiTurno datos={datos} operadoraId={base} actualizar={actualizar} esAdmin={esAdmin} />
             )}
             {base && actual === 'turno/mios' && (
-              <Historial key="mios" datos={datos} actualizar={actualizar} esAdmin={esAdmin} soloDe={base} />
+              <Historial {...{ dias, verDia, leerTodo }} key="mios" datos={datos} actualizar={actualizar} esAdmin={esAdmin} soloDe={base} />
             )}
             {base && actual === 'turno/pin' && (
               <div className="card">
@@ -151,32 +192,36 @@ export default function App() {
               </div>
             )}
             {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
-            {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} dia={diaPanel} onDia={setDiaPanel} />}
+            {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} dia={diaPanel} onDia={setDiaPanel} dias={dias} verDia={verDia} />}
             {esAdmin && actual === 'resumen/cuadre' && (
               <Resumen
                 datos={datos}
                 actualizar={actualizar}
                 vista="cuadre"
                 fechaInicial={diaPanel}
+                dias={dias}
+                verDia={verDia}
                 irAbiertos={() => ir('turnos/abiertos')}
               />
             )}
-            {esAdmin && actual === 'resumen/dia' && <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} />}
+            {esAdmin && actual === 'resumen/dia' && (
+              <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} dias={dias} verDia={verDia} />
+            )}
             {esAdmin && actual === 'turnos/abiertos' && (
-              <Historial key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />
+              <Historial {...{ dias, verDia, leerTodo }} key="abiertos" datos={datos} actualizar={actualizar} soloAbiertos />
             )}
             {esAdmin && actual === 'turnos/historial' && (
-              <Historial key="historial" datos={datos} actualizar={actualizar} fechaInicial={diaPanel} />
+              <Historial {...{ dias, verDia, leerTodo }} key="historial" datos={datos} actualizar={actualizar} fechaInicial={diaPanel} />
             )}
             {esAdmin && actual === 'config/operadoras' && (
-              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="operadoras" />
+              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} leerTodo={leerTodo} respaldo={respaldo} parte="operadoras" />
             )}
             {esAdmin && actual === 'config/companias' && (
-              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="companias" />
+              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} leerTodo={leerTodo} respaldo={respaldo} parte="companias" />
             )}
             {esAdmin && actual === 'config/equipos' && <Equipos />}
             {esAdmin && actual === 'config/cuenta' && (
-              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} parte="cuenta" />
+              <Configuracion datos={datos} actualizar={actualizar} recargar={recargar} leerTodo={leerTodo} respaldo={respaldo} parte="cuenta" />
             )}
           </main>
         </div>

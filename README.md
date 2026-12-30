@@ -33,7 +33,13 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 - Dicho de otra forma: la caja debe tener fondo + (total − débito) − entregas.
 
 Desde la v2 los datos se guardan en la nube (Cloudflare D1), así que la PC y el celular ven lo mismo.
-La app se actualiza sola cada 15 segundos. Si este navegador tiene datos de la v1, la encargada los puede
+Cada 30 segundos (y al volver a la pestaña) la app lee solo hoy, el día que se está viendo y los turnos abiertos; los demás
+días se leen al pedirlos, para no gastar el límite diario de lecturas de Cloudflare. El historial, el respaldo y eliminar una
+compañía u operadora leen todo una vez.
+En *Configuración › PIN y respaldo* se puede escoger una carpeta de la PC (Chrome o Edge) para el respaldo automático: un
+fichero por día, `respaldo-auto-AAAA-MM-DD.json`, renovado cada 2 horas con la sesión de encargada abierta.
+Cuando se publica una versión nueva sale un aviso arriba y la app se actualiza sola a los 2 minutos sin uso, si no hay nada
+a medio escribir. Si este navegador tiene datos de la v1, la encargada los puede
 subir en *Configuración → Subir a la nube*.
 
 ## Para desarrollo

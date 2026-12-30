@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { hoy } from './money'
 import type { Datos } from './types'
 
 /**
@@ -14,7 +15,7 @@ const CLAVE_V1 = 'cuadre-envios-bodegon-7:datos'
 /** Sesión de la operadora guardada mientras el menú de encargada está desbloqueado. */
 const CLAVE_TOKEN_OP = 'cuadre-envios-bodegon-7:token-operadora'
 const CLAVE_OP_ID = 'cuadre-envios-bodegon-7:operadora-base'
-const REFRESCO_MS = 15_000
+const REFRESCO_MS = 30_000
 /** Token que identifica este equipo (PC) como autorizado por la encargada. */
 const CLAVE_EQUIPO = 'cuadre-envios-bodegon-7:equipo'
 /** Evento que avisa que el servidor ya no reconoce este equipo. */
@@ -127,6 +128,22 @@ export function useNube() {
   const [aviso, setAviso] = useState('')
   const ref = useRef<Datos | null>(null)
   const enviando = useRef(0)
+  /** Guardados en camino, para esperar a que terminen. */
+  const pendientes = useRef(new Set<Promise<void>>())
+  /** Cuenta los guardados: una lectura que empezó antes de uno puede traer datos viejos. */
+  const guardados = useRef(0)
+  /** Se descartó una lectura por un guardado en camino: hay que leer otra vez al terminar. */
+  const releer = useRef(false)
+  const lectura = useRef(0)
+  /** Día que se está viendo además de hoy; null = solo hoy. */
+  const viendo = useRef<string | null>(null)
+  /** Días que están en `datos`. Los demás siguen en la nube y se leen al pedirlos. */
+  const [dias, setDiasEstado] = useState<string[]>([])
+  const cargados = useRef<string[]>([])
+  const setDias = useCallback((d: string[]) => {
+    cargados.current = d
+    setDiasEstado(d)
+  }, [])
   const esDev = useRef(false)
 
   const [operadoraBase, setOperadoraBase] = useState<string | null>(() =>
@@ -139,14 +156,28 @@ export function useNube() {
     localStorage.removeItem(CLAVE_OP_ID)
     setOperadoraBase(null)
     ref.current = null
+    lectura.current++ // lo que venga en camino ya no cuenta
+    setDias([])
     setDatos(null)
     setSesion(null)
-  }, [])
+  }, [setDias])
 
+  /** Lee de la nube hoy, el día que se está viendo y los turnos abiertos. */
   const recargar = useCallback(async () => {
+    const n = ++lectura.current
+    const g = guardados.current
+    const pedidos = [...new Set([hoy(), ...(viendo.current ? [viendo.current] : [])])]
     try {
-      const r = await api<{ datos: Datos; sesion: SesionApi }>('estado')
-      if (enviando.current > 0) return // no pisar cambios que se están guardando
+      const r = await api<{ datos: Datos; sesion: SesionApi }>(`estado?dias=${pedidos.join(',')}`)
+      if (n !== lectura.current) return // ya hay una lectura más nueva en camino
+      if (enviando.current > 0 || g !== guardados.current) {
+        // No pisar cambios que se están guardando: se lee otra vez al terminar.
+        releer.current = true
+        if (enviando.current === 0) void recargarRef.current()
+        return
+      }
+      releer.current = false
+      setDias(pedidos)
       ref.current = r.datos
       setDatos(r.datos)
       setSesion(aSesion(r.sesion))
@@ -170,24 +201,53 @@ export function useNube() {
     } finally {
       setCargando(false)
     }
-  }, [salirLocal])
+  }, [salirLocal, setDias])
+  const recargarRef = useRef(recargar)
+
+  /** Dice qué día se está viendo; si no está en `datos`, lo trae. */
+  const verDia = useCallback(
+    (dia: string | null) => {
+      if (viendo.current === dia) return
+      viendo.current = dia
+      if (dia && !cargados.current.includes(dia)) void recargar()
+    },
+    [recargar],
+  )
+
+  /** Espera a que terminen los guardados en camino. */
+  const esperarGuardado = useCallback(async () => {
+    while (pendientes.current.size) await Promise.all(pendientes.current)
+  }, [])
+
+  /** Trae TODOS los días (historial, respaldo, borrar una compañía). Solo cuando hace falta: lee la base completa. */
+  const leerTodo = useCallback(async (): Promise<Datos> => {
+    await esperarGuardado()
+    return (await api<{ datos: Datos }>('estado')).datos
+  }, [esperarGuardado])
 
   useEffect(() => {
     if (localStorage.getItem(CLAVE_TOKEN)) void recargar()
   }, [recargar])
 
-  // Refresca para ver lo que entran otros equipos.
+  // Refresca para ver lo que entran otros equipos. En segundo plano no lee; al volver, lee enseguida.
+  const conSesion = !!sesion
   useEffect(() => {
-    if (!sesion) return
-    const id = window.setInterval(() => {
+    if (!conSesion) return
+    const siVisible = () => {
       if (document.visibilityState === 'visible') void recargar()
-    }, REFRESCO_MS)
-    return () => window.clearInterval(id)
-  }, [sesion, recargar])
+    }
+    const id = window.setInterval(siVisible, REFRESCO_MS)
+    document.addEventListener('visibilitychange', siVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', siVisible)
+    }
+  }, [conSesion, recargar])
 
   const enviar = useCallback(
     async (envios: Promise<unknown>[]) => {
       enviando.current++
+      guardados.current++
       try {
         await Promise.all(envios)
       } catch (e) {
@@ -197,6 +257,7 @@ export function useNube() {
         return
       }
       enviando.current--
+      if (releer.current && enviando.current === 0) void recargar()
     },
     [recargar],
   )
@@ -219,7 +280,10 @@ export function useNube() {
       if (previo.companias !== nuevo.companias || previo.operadoras !== nuevo.operadoras) {
         envios.push(api('config', 'PUT', { companias: nuevo.companias, operadoras: nuevo.operadoras }))
       }
-      if (envios.length) void enviar(envios)
+      if (envios.length) {
+        const p: Promise<void> = enviar(envios).finally(() => pendientes.current.delete(p))
+        pendientes.current.add(p)
+      }
     },
     [enviar],
   )
@@ -278,7 +342,23 @@ export function useNube() {
     await recargar()
   }, [recargar])
 
-  return { datos, sesion, operadoraBase, cargando, aviso, actualizar, recargar, iniciar, salir, desbloquear, bloquear }
+  return {
+    datos,
+    dias,
+    sesion,
+    operadoraBase,
+    cargando,
+    aviso,
+    actualizar,
+    recargar,
+    verDia,
+    leerTodo,
+    esperarGuardado,
+    iniciar,
+    salir,
+    desbloquear,
+    bloquear,
+  }
 }
 
 export function descargarRespaldo(d: Datos) {

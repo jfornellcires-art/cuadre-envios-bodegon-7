@@ -11,6 +11,7 @@ import {
   type EquipoInfo,
   type Espacio,
 } from '../store'
+import { useDia } from '../useDia'
 import type { Seccion } from '../Menu'
 
 interface Props {
@@ -19,12 +20,16 @@ interface Props {
   /** Día que se está viendo; null = hoy (y sigue siendo hoy al pasar la medianoche). */
   dia: string | null
   onDia: (dia: string | null) => void
+  /** Días que ya están cargados. */
+  dias: string[]
+  verDia: (dia: string | null) => void
 }
 
 /** Panel de la encargada: cómo va el día de hoy (o cómo quedó otro día), de un vistazo. */
-export function Inicio({ datos, ir, dia, onDia }: Props) {
+export function Inicio({ datos, ir, dia, onDia, dias, verDia }: Props) {
   const fecha = dia ?? hoy()
   const esHoy = fecha === hoy()
+  const listo = useDia(fecha, dias, verDia)
   // Equipos autorizados hace poco, para que la encargada se entere.
   const [nuevos, setNuevos] = useState<EquipoInfo[]>([])
   useEffect(() => {
@@ -98,72 +103,76 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
           <button onClick={() => ir('config/equipos')}>Ver equipos</button>
         </div>
       ))}
-      <div className="tarjetas">
-        <button className="tarjeta" onClick={() => ir('turnos/abiertos')}>
-          <span>Turnos abiertos</span>
-          <strong>{abiertos.length}</strong>
-        </button>
-        <button className="tarjeta" onClick={() => ir('resumen/cuadre')}>
-          <span>{esHoy ? 'Recibos de hoy' : 'Recibos del día'}</span>
-          <strong>{usd(recibos)}</strong>
-        </button>
-        <button className={`tarjeta estado ${estado}`} onClick={() => ir('resumen/cuadre')}>
-          <span>{ETIQUETA_ESTADO[estado]} del día</span>
-          <strong>{usd(Math.abs(diferencia))}</strong>
-        </button>
-        <button className="tarjeta" onClick={() => ir('turnos/historial')}>
-          <span>{esHoy ? 'Turnos de hoy' : 'Turnos del día'}</span>
-          <strong>{turnos.length}</strong>
-        </button>
-      </div>
-
-      <div className="tarjetas">
-        <button
-          className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : esHoy || turnos.length > 0 ? 'pendiente' : ''}`}
-          onClick={() => ir('resumen/dia')}
-        >
-          <span>Depósito del Bodegón</span>
-          <strong>{deposito ? usd(deposito) : '—'}</strong>
-          <small>
-            {resumen?.depositoNumero ? `# ${resumen.depositoNumero} · ` : ''}
-            {resumen?.depositoRegistrado
-              ? `✅ Registrado ${resumen.depositoRegistrado}`
-              : !esHoy && turnos.length === 0
-                ? 'Sin turnos ese día'
-                : 'Pendiente · registrarlo en DIA'}
-          </small>
-        </button>
-        <button className="tarjeta" onClick={() => ir('resumen/dia')}>
-          <span>Depósito del Bodegón (Valor Real)</span>
-          <strong>{usd(valorReal)}</strong>
-          <small>Ganancia + OUT de Otros</small>
-        </button>
-        <button className="tarjeta" onClick={() => ir('resumen/dia')}>
-          <span>Ganancia Bodegón (IN − OUT)</span>
-          <strong>{usd(ganancia)}</strong>
-          <small>Ver DIA</small>
-        </button>
-      </div>
-
-      {porOperadora.length > 0 && (
+      {!listo ? (
+        <p className="card">Cargando el día {fecha}…</p>
+      ) : (
         <>
-          <h3>Sobrante / faltante por operadora</h3>
-          <div className="por-operadora">
-            {porOperadora.map((p) => {
-              const e = estadoCuadre(p.diferencia)
-              return (
-                <button key={p.id} className={`tarjeta estado ${e}`} onClick={() => ir('turnos/historial')}>
-                  <span>{nombre(p.id)}</span>
-                  <strong>
-                    {ETIQUETA_ESTADO[e]} {usd(Math.abs(p.diferencia))}
-                  </strong>
-                  <small>
-                    {p.turnos} turno{p.turnos > 1 ? 's' : ''} · {p.abierto ? 'abierto (puede cambiar)' : 'cerrado'}
-                  </small>
-                </button>
-              )
-            })}
+          <div className="tarjetas">
+            <button className="tarjeta" onClick={() => ir('turnos/abiertos')}>
+              <span>Turnos abiertos</span>
+              <strong>{abiertos.length}</strong>
+            </button>
+            <button className="tarjeta" onClick={() => ir('resumen/cuadre')}>
+              <span>{esHoy ? 'Recibos de hoy' : 'Recibos del día'}</span>
+              <strong>{usd(recibos)}</strong>
+            </button>
+            <button className={`tarjeta estado ${estado}`} onClick={() => ir('resumen/cuadre')}>
+              <span>{ETIQUETA_ESTADO[estado]} del día</span>
+              <strong>{usd(Math.abs(diferencia))}</strong>
+            </button>
+            <button className="tarjeta" onClick={() => ir('turnos/historial')}>
+              <span>{esHoy ? 'Turnos de hoy' : 'Turnos del día'}</span>
+              <strong>{turnos.length}</strong>
+            </button>
           </div>
+
+          <div className="tarjetas">
+            <button
+              className={`tarjeta deposito ${resumen?.depositoRegistrado ? 'registrado' : esHoy || turnos.length > 0 ? 'pendiente' : ''}`}
+              onClick={() => ir('resumen/dia')}
+            >
+              <span>Depósito del Bodegón</span>
+              <strong>{deposito ? usd(deposito) : '—'}</strong>
+              <small>
+                {resumen?.depositoNumero ? `# ${resumen.depositoNumero} · ` : ''}
+                {resumen?.depositoRegistrado
+                  ? `✅ Registrado ${resumen.depositoRegistrado}`
+                  : !esHoy && turnos.length === 0
+                    ? 'Sin turnos ese día'
+                    : 'Pendiente · registrarlo en DIA'}
+              </small>
+            </button>
+            <button className="tarjeta" onClick={() => ir('resumen/dia')}>
+              <span>Depósito del Bodegón (Valor Real)</span>
+              <strong>{usd(valorReal)}</strong>
+              <small>Ganancia + OUT de Otros</small>
+            </button>
+            <button className="tarjeta" onClick={() => ir('resumen/dia')}>
+              <span>Ganancia Bodegón (IN − OUT)</span>
+              <strong>{usd(ganancia)}</strong>
+              <small>Ver DIA</small>
+            </button>
+          </div>
+
+          {porOperadora.length > 0 && (
+            <>
+              <h3>Sobrante / faltante por operadora</h3>
+              <div className="por-operadora">
+                {porOperadora.map((p) => {
+                  const e = estadoCuadre(p.diferencia)
+                  return (
+                    <button key={p.id} className={`tarjeta estado ${e}`} onClick={() => ir('turnos/historial')}>
+                      <span>{nombre(p.id)}</span>
+                      <strong>
+                        {ETIQUETA_ESTADO[e]} {usd(Math.abs(p.diferencia))}
+                      </strong>
+                      <small>
+                        {p.turnos} turno{p.turnos > 1 ? 's' : ''} · {p.abierto ? 'abierto (puede cambiar)' : 'cerrado'}
+                      </small>
+                    </button>
+                  )
+                })}
+              </div>
         </>
       )}
 
@@ -204,6 +213,8 @@ export function Inicio({ datos, ir, dia, onDia }: Props) {
           </table>
         )}
       </div>
+        </>
+      )}
     </>
   )
 }

@@ -15,7 +15,7 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
   con hash; cada sesión dura 30 días; 5 PIN errados seguidos bloquean ese usuario 5 minutos.
   Una operadora solo ve y cambia sus propios turnos y no puede cambiar un turno cerrado.
   La encargada ve todo, cambia la configuración y los PIN, y puede reabrir turnos.
-  Las pantallas se refrescan cada 15 segundos.
+  Las pantallas se refrescan cada 30 segundos (solo hoy, el día que se ve y los turnos abiertos).
 
 ## Datos (USD)
 | Registro | Campos |
