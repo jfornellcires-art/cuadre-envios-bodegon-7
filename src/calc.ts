@@ -145,10 +145,10 @@ export function filasDia(
   })
 }
 
-/** Cash calculado de la bolsa de una compañía: OUT del día − débitos de todos los turnos del día. */
+/** Cash calculado de la bolsa de una compañía: OUT del día − débito que se ve en los turnos del día (débito − cancelados por débito). */
 export function cashBolsaCalculado(companiaId: string, turnosDelDia: Turno[], resumen: ResumenDia | undefined): number {
   const out = resumen?.out[companiaId] ?? 0
-  const debitos = turnosDelDia.reduce((a, t) => a + (linea(t, companiaId).debitos || 0), 0)
+  const debitos = turnosDelDia.reduce((a, t) => a + debitoNetoLinea(linea(t, companiaId)), 0)
   return r2(out - debitos)
 }
 
@@ -183,7 +183,7 @@ export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resum
 export interface ComprobacionBolsas {
   /** Hay turnos abiertos: la comprobación no es final. */
   incompleta: boolean
-  /** Efectivo del día de los turnos cerrados = contado + débito de tienda − cancelados por débito. */
+  /** Efectivo del día de los turnos cerrados = contado + débito de tienda. */
   efectivo: number
   /** Débito de tienda incluido en efectivo. */
   debitoTienda: number
@@ -192,8 +192,6 @@ export interface ComprobacionBolsas {
   queda: number
   /** PROFIT de DIA (envíos + otros) = IN − OUT. */
   ganancia: number
-  /** Cancelados por débito ya restados en efectivo (el IN también los resta). */
-  canceladosDebito: number
   /** Lo que debería quedar = Ganancia Bodegón (IN − OUT) tal cual. Regla definitiva del usuario (20-dic). */
   deberia: number
   /** queda − deberia. */
@@ -209,16 +207,15 @@ export interface ComprobacionBolsas {
 /**
  * Comprueba las bolsas contra la ganancia del día.
  * El IN y el OUT ya traen descontados entregas y cancelados:
- * efectivo del día = contado + débito de tienda − cancelados por débito = IN − débitos ± sobrantes.
- * Bolsas = OUT − débitos. Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
+ * efectivo del día = contado + débito de tienda = IN − débito rebajado ± sobrantes.
+ * Bolsas = OUT − débito rebajado (débito − cancelados por débito). Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
   const cs = cerrados.map(cuadreTurno)
   const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
-  const efectivo = suma((c) => c.cash + c.debitoTienda - c.canceladosDebito)
+  const efectivo = suma((c) => c.cash + c.debitoTienda)
   const debitoTienda = suma((c) => c.debitoTienda)
-  const canceladosDebito = suma((c) => c.canceladosDebito)
   const porTurnos = suma((c) => c.diferencia)
   const bolsas = bolsasDelDia(companias, cerrados, resumen)
   const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
@@ -236,7 +233,6 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
     totalBolsas,
     queda,
     ganancia,
-    canceladosDebito,
     deberia,
     diferencia,
     porTurnos,
