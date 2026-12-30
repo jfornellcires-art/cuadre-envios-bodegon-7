@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { sumaLinea, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, debitoTiendaDia, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { CampoMonto, ComprobacionBolsas, FilaDia } from '../calc'
-import { MoneyInput } from '../MoneyInput'
+import { AVISO_MONTO_MAL, hayMontoMal, MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
 import { descargarCierreExcel } from '../excel'
 import { descargarCSV } from '../store'
@@ -102,7 +102,7 @@ export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, di
         <VistaCuadre datos={datos} fecha={fecha} turnos={turnos} />
       )}
       {turnos.length > 0 && vista === 'dia' && (
-        <VistaDia datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen}>
+        <VistaDia key={fecha} datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen}>
           <CerrarDia
             key={fecha}
             companias={companiasVisibles(datos.companias, turnos, resumen)}
@@ -116,6 +116,9 @@ export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, di
     </div>
   )
 }
+
+/** Registrar deja el monto fijo: no se permite con un monto sin entender en la pantalla. */
+const sinMontoMal = (f: () => void) => (hayMontoMal() ? window.alert(AVISO_MONTO_MAL) : f())
 
 interface FilaCuadre {
   etiqueta: string
@@ -508,7 +511,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
                   </button>
                 </>
               ) : (
-                <button className="primary" disabled={!resumen.deposito} onClick={() => guardar({ depositoRegistrado: horaActual() })}>
+                <button className="primary" disabled={!resumen.deposito} onClick={() => sinMontoMal(() => guardar({ depositoRegistrado: horaActual() }))}>
                   Registrar depósito
                 </button>
               )}
@@ -600,7 +603,9 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
                         disabled={!cashBolsa(b, turnos, resumen)}
                         title="Guarda la bolsa con la hora y la deja fija"
                         // Se guarda el cash que se ve, para que no cambie si después cambia el OUT.
-                        onClick={() => cambiarBolsa(b.id, { cash: cashBolsa(b, turnos, resumen), cashManual: true, registrada: horaActual() })}
+                        onClick={() =>
+                          sinMontoMal(() => cambiarBolsa(b.id, { cash: cashBolsa(b, turnos, resumen), cashManual: true, registrada: horaActual() }))
+                        }
                       >
                         Registrar
                       </button>

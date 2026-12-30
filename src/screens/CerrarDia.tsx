@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cambioTrasCierre, cuadreTurno, pendientesDia, type PendientesDia } from '../calc'
+import { AVISO_MONTO_MAL, hayMontoMal } from '../MoneyInput'
 import { fechaHora, r2, usd } from '../money'
 import type { Compania, ResumenDia, Turno } from '../types'
 
@@ -35,6 +36,10 @@ export function CerrarDia({ companias, turnos, resumen, guardarComprobado, onCer
   }
 
   const cerrar = async () => {
+    if (hayMontoMal()) {
+      setError(AVISO_MONTO_MAL)
+      return
+    }
     const recibos = r2(turnos.reduce((a, t) => a + cuadreTurno(t).totalRecibos, 0))
     if (await guardar({ ...resumen, cerrado: { en: Date.now(), recibos } })) onCerrado()
   }
@@ -75,7 +80,10 @@ export function CerrarDia({ companias, turnos, resumen, guardarComprobado, onCer
       {error && <p className="error">{error}</p>}
       <div className="acciones">
         {!p ? (
-          <button className="primary" onClick={() => setRevision(pendientesDia(companias, turnos, resumen, usd))}>
+          <button className="primary" onClick={() => {
+              setError(hayMontoMal() ? AVISO_MONTO_MAL : '')
+              setRevision(pendientesDia(companias, turnos, resumen, usd))
+            }}>
             Cerrar día
           </button>
         ) : (

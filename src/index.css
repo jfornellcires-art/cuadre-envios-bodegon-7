@@ -125,12 +125,16 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .grid.turno .cancelado > * { flex: 1 1 0; min-width: 0; width: 0; font-weight: inherit; }
 .grid.turno .cancelado small { display: block; font-size: 0.65rem; line-height: 10px; text-align: center; color: #5b6472; }
 .grid.turno .cancelado input { display: block; box-sizing: border-box; width: 100%; height: 20px; padding: 0 4px 0 2px; }
+/* Letra más chica para que $12,345.67 quepa sin agrandar la tabla */
+.grid.turno .cancelado input:not(:focus) { font-size: 0.75rem; }
 .grid.turno .cancelado > :first-child input { border-radius: 6px 0 0 6px; }
 .grid.turno .cancelado > :last-child input { border-radius: 0 6px 6px 0; border-left: none; }
 .grid.turno tfoot .cancelado { flex-wrap: wrap; gap: 0 6px; }
 @media (max-width: 800px) {
   .grid.turno td > input.num { width: 80px; padding-left: 4px; padding-right: 6px; }
-  .grid.turno .cancelado input { font-size: 0.72rem; }
+  .grid.turno td > input.num:not(:focus) { font-size: 0.73rem; }
+  .grid.turno .cancelado { min-width: 130px; }
+  .grid.turno .cancelado input:not(:focus) { font-size: 0.62rem; }
   .grid.turno tfoot .cancelado { font-size: 0.68rem; }
 }
 .grid.turno tr.mal td { background: #fdecec; }
@@ -241,3 +245,7 @@ fieldset.fijo { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cerrar-dia ul { margin: 6px 0; padding-left: 20px; }
 .cerrar-dia.cerrado { border-left-color: var(--marca-verde); }
 .dia-cerrado { color: var(--marca-verde); font-weight: 700; }
+
+/* Monto que no se entendió: no se guardó */
+input.monto-mal { border-color: var(--rojo); background: #fdecec; color: var(--rojo); }
+.error-monto { display: block; color: var(--rojo); font-size: 0.72rem; white-space: normal; }
