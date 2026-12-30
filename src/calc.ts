@@ -371,3 +371,12 @@ export function columnasCuadre(operadoras: { id: string; nombre: string }[], tur
     return { id: t.id, nombre, horario: `${t.apertura || '?'} – ${t.cierre || 'abierto'}`, turno: t }
   })
 }
+
+/** Une dos listas de turnos; si un turno está en las dos, vale el de `nuevos`. Mantiene el orden por fecha. */
+export function unirTurnos(base: Turno[], nuevos: Turno[]): Turno[] {
+  const porId = new Map(nuevos.map((t) => [t.id, t]))
+  const lista = base.map((t) => porId.get(t.id) ?? t)
+  const estan = new Set(base.map((t) => t.id))
+  lista.push(...nuevos.filter((t) => !estan.has(t.id)))
+  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha))
+}

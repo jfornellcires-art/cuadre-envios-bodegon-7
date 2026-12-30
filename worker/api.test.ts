@@ -42,7 +42,7 @@ beforeEach(async () => {
       },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     })
-    const r = await manejarApi(req as unknown as Parameters<typeof manejarApi>[0], env, ruta.split('/'))
+    const r = await manejarApi(req as unknown as Parameters<typeof manejarApi>[0], env, ruta.split('?')[0].split('/'))
     return { status: r.status, data: (await r.json()) as Json }
   }
   const equipo = (await pedir('POST', 'equipo/autorizar', { nombre: 'PC 1', pin: '0000' })).data.token as string
@@ -127,5 +127,52 @@ describe('espacio de la base de datos', () => {
     await pedir('PUT', 'config', { companias: [], operadoras: [{ id: 'o1', nombre: 'Ana', pin: '', activa: true }] }, pc)
     const token = (await pedir('POST', 'login', { quien: 'o1', pin: '1234' }, pc)).data.token as string
     expect((await pedir('GET', 'espacio', undefined, { equipo: pc.equipo, token })).status).toBe(403)
+  })
+})
+
+describe('estado por días', () => {
+  const turno = (id: string, operadoraId: string, fecha: string, estado = 'cerrado') => ({ id, operadoraId, fecha, estado, lineas: {} })
+  const ids = (d: Json) => (d.datos as { turnos: { id: string }[] }).turnos.map((t) => t.id)
+  const resumenes = (d: Json) => Object.keys((d.datos as { resumenes: Json }).resumenes)
+
+  beforeEach(async () => {
+    await pedir('PUT', 'config', { companias: [], operadoras: [{ id: 'y', nombre: 'Y', pin: '', activa: true }] }, pc)
+    for (const t of [
+      turno('viejo', 'y', '2026-01-05'),
+      turno('olvidado', 'y', '2026-02-01', 'abierto'),
+      turno('ajeno', 'm', '2026-12-29', 'abierto'),
+      turno('hoy', 'y', '2026-12-29'),
+    ])
+      await pedir('PUT', `turnos/${t.id}`, t, pc)
+    for (const fecha of ['2026-01-05', '2026-12-29']) await pedir('PUT', `resumenes/${fecha}`, { fecha, out: {}, deposito: 0, bolsas: [] }, pc)
+  })
+
+  it('trae los días pedidos y los abiertos de cualquier día', async () => {
+    const r = await pedir('GET', 'estado?dias=2026-12-29', undefined, pc)
+    expect(ids(r.data)).toEqual(['olvidado', 'ajeno', 'hoy'])
+    expect(resumenes(r.data)).toEqual(['2026-12-29'])
+    const dos = await pedir('GET', 'estado?dias=2026-12-29,2026-01-05', undefined, pc)
+    expect(ids(dos.data)).toEqual(['viejo', 'olvidado', 'ajeno', 'hoy'])
+    expect(resumenes(dos.data)).toHaveLength(2)
+  })
+
+  it('sin días trae todo', async () => {
+    const r = await pedir('GET', 'estado', undefined, pc)
+    expect(ids(r.data)).toHaveLength(4)
+    expect(resumenes(r.data)).toHaveLength(2)
+  })
+
+  it('la operadora solo ve lo suyo, con días o sin días', async () => {
+    const token = (await pedir('POST', 'login', { quien: 'y', pin: '1234' }, { equipo: pc.equipo })).data.token as string
+    const op = { equipo: pc.equipo, token }
+    const r = await pedir('GET', 'estado?dias=2026-12-29', undefined, op)
+    expect(ids(r.data)).toEqual(['olvidado', 'hoy'])
+    expect(resumenes(r.data)).toEqual([])
+    expect(ids((await pedir('GET', 'estado', undefined, op)).data)).toEqual(['viejo', 'olvidado', 'hoy'])
+  })
+
+  it('rechaza días mal escritos', async () => {
+    expect((await pedir('GET', 'estado?dias=ayer', undefined, pc)).status).toBe(400)
+    expect((await pedir('GET', 'estado?dias=', undefined, pc)).status).toBe(400)
   })
 })

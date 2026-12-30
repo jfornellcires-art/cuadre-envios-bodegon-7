@@ -25,6 +25,8 @@ const DIAS_SESION = 30
 /** La sesión de desarrollador entra desde cualquier equipo, por eso dura menos. */
 const HORAS_SESION_DEV = 12
 const MAX_FALLOS = 5
+/** Días que se pueden pedir de una vez en /api/estado. */
+const MAX_DIAS = 10
 const BLOQUEO_MS = 5 * 60 * 1000
 /** Autorizar una PC nueva con el PIN se hace desde internet: tras 5 fallos se bloquea 24 h (el código de 6 cifras sigue sirviendo). */
 const BLOQUEO_EQUIPO_MS = 24 * 60 * 60 * 1000
@@ -52,6 +54,9 @@ async function esquema(db: D1Database) {
       'CREATE TABLE IF NOT EXISTS turnos (id TEXT PRIMARY KEY, operadora_id TEXT NOT NULL, fecha TEXT NOT NULL, estado TEXT NOT NULL, valor TEXT NOT NULL, actualizado INTEGER NOT NULL)',
     ),
     db.prepare('CREATE INDEX IF NOT EXISTS turnos_fecha ON turnos (fecha)'),
+    // Para no recorrer toda la tabla al buscar los abiertos o los de una operadora (D1 cobra por fila leída).
+    db.prepare("CREATE INDEX IF NOT EXISTS turnos_abiertos ON turnos (fecha) WHERE estado = 'abierto'"),
+    db.prepare('CREATE INDEX IF NOT EXISTS turnos_operadora ON turnos (operadora_id, fecha)'),
     db.prepare('CREATE TABLE IF NOT EXISTS resumenes (fecha TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS sesiones (token TEXT PRIMARY KEY, valor TEXT NOT NULL, expira INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS intentos (quien TEXT PRIMARY KEY, fallos INTEGER NOT NULL, desde INTEGER NOT NULL)'),
@@ -322,15 +327,37 @@ export async function manejarApi(request: Request, env: Env, partes: string[]): 
     return json({ ok: true })
   }
 
+  // Con ?dias=AAAA-MM-DD,... trae solo esos días y los turnos abiertos (de cualquier día).
+  // Sin ?dias trae todo: historial, respaldo y las pantallas que todavía tengan cargada una versión vieja.
   if (metodo === 'GET' && ruta === 'estado') {
+    const dias = new URL(request.url).searchParams.get('dias')?.split(',') ?? null
+    if (dias && (dias.length > MAX_DIAS || !dias.every(fechaValida))) return error(400, 'Días inválidos')
+    const marcas = dias?.map(() => '?').join(',')
     const cfg = await leerConfig(db)
-    const turnosQ = esAdmin
-      ? db.prepare('SELECT valor FROM turnos ORDER BY fecha, actualizado')
-      : db.prepare('SELECT valor FROM turnos WHERE operadora_id = ?1 ORDER BY fecha, actualizado').bind(sesion.operadoraId)
-    const { results: turnos } = await turnosQ.all<{ valor: string }>()
+    // Dos consultas unidas y no un OR: con OR, SQLite recorre la tabla completa y D1 cobra todas las filas.
+    // El "+" evita que en los abiertos use el índice por operadora, que recorrería todos sus turnos.
+    const suyo = esAdmin ? '' : 'AND operadora_id = ?'
+    const suyoAbierto = esAdmin ? '' : 'AND +operadora_id = ?'
+    const op = esAdmin ? [] : [sesion.operadoraId]
+    const { results: turnos } = await (
+      dias
+        ? db
+            .prepare(
+              `SELECT valor FROM (
+                 SELECT valor, fecha, actualizado FROM turnos WHERE fecha IN (${marcas}) ${suyo}
+                 UNION ALL
+                 SELECT valor, fecha, actualizado FROM turnos WHERE estado = 'abierto' AND fecha NOT IN (${marcas}) ${suyoAbierto}
+               ) ORDER BY fecha, actualizado`,
+            )
+            .bind(...dias, ...op, ...dias, ...op)
+        : db.prepare(`SELECT valor FROM turnos WHERE 1 = 1 ${suyo} ORDER BY fecha, actualizado`).bind(...op)
+    ).all<{ valor: string }>()
     const resumenes: Record<string, ResumenDia> = {}
     if (esAdmin) {
-      const { results } = await db.prepare('SELECT valor FROM resumenes').all<{ valor: string }>()
+      const { results } = await db
+        .prepare(`SELECT valor FROM resumenes ${dias ? `WHERE fecha IN (${marcas})` : ''}`)
+        .bind(...(dias ?? []))
+        .all<{ valor: string }>()
       for (const r of results) {
         const x = JSON.parse(r.valor) as ResumenDia
         resumenes[x.fecha] = x

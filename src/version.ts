@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface InfoVersion {
   /** Número del PR publicado (0 si no se supo). */
@@ -39,14 +39,14 @@ export function fechaVersion(iso: string): string {
 /** Texto principal: "Versión 85" o, si no hay número, "Versión" a secas. */
 export const nombreVersion = (v: InfoVersion) => (v.numero > 0 ? `Versión ${v.numero}` : 'Versión')
 
-const CADA_MS = 5 * 60 * 1000
+const CADA_MS = 60 * 1000
 
 /**
- * true cuando el servidor ya tiene una versión distinta a la cargada.
- * Revisa al abrir, cada 5 minutos y al volver a la pestaña.
+ * Fecha de la versión publicada si es distinta a la cargada; null si está al día.
+ * Revisa al abrir, cada minuto y al volver a la pestaña.
  */
-export function useHayVersionNueva(): boolean {
-  const [nueva, setNueva] = useState(false)
+function useVersionNueva(): string | null {
+  const [nueva, setNueva] = useState<string | null>(null)
   useEffect(() => {
     if (import.meta.env.DEV) return
     let vivo = true
@@ -55,7 +55,7 @@ export function useHayVersionNueva(): boolean {
         const r = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
         if (!r.ok) return
         const v = (await r.json()) as InfoVersion
-        if (vivo && v.fecha && v.fecha !== VERSION_ACTUAL.fecha) setNueva(true)
+        if (vivo && v.fecha && v.fecha !== VERSION_ACTUAL.fecha) setNueva(v.fecha)
       } catch {
         /* sin conexión: se vuelve a intentar luego */
       }
@@ -71,4 +71,56 @@ export function useHayVersionNueva(): boolean {
     }
   }, [])
   return nueva
+}
+
+/** Tiempo sin tocar el teclado, el ratón ni la pantalla para actualizar sola. */
+export const QUIETO_MS = 2 * 60 * 1000
+/** Versión que ya se intentó cargar sola, para no recargar una y otra vez. */
+const CLAVE_INTENTO = 'cuadre-envios-bodegon-7:version-intentada'
+
+/** ¿Hay algo a medio escribir? El cursor en una casilla, o un formulario con texto sin enviar. */
+function aMedias(): boolean {
+  if (document.activeElement?.matches('input, select, textarea')) return true
+  return [...document.querySelectorAll<HTMLInputElement>('form input, .abrir input, .pin input, .acciones input')].some(
+    (i) => i.value !== '',
+  )
+}
+
+/**
+ * Aviso de versión nueva. Si `puedeSola`, la carga cuando pasan 2 minutos sin que nadie toque el equipo
+ * y no hay nada a medio escribir. Antes de recargar espera a que termine de guardar.
+ */
+export function useActualizacion(puedeSola: boolean, esperarGuardado: () => Promise<void>) {
+  const nueva = useVersionNueva()
+  const ultimo = useRef(0)
+
+  useEffect(() => {
+    const tocar = () => {
+      ultimo.current = Date.now()
+    }
+    tocar()
+    const eventos = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
+    for (const e of eventos) window.addEventListener(e, tocar, { passive: true, capture: true })
+    return () => {
+      for (const e of eventos) window.removeEventListener(e, tocar, { capture: true })
+    }
+  }, [])
+
+  const ahora = useCallback(async () => {
+    await esperarGuardado()
+    location.reload()
+  }, [esperarGuardado])
+
+  useEffect(() => {
+    if (!nueva || !puedeSola) return
+    const id = window.setInterval(() => {
+      if (Date.now() - ultimo.current < QUIETO_MS || aMedias()) return
+      if (sessionStorage.getItem(CLAVE_INTENTO) === nueva) return
+      sessionStorage.setItem(CLAVE_INTENTO, nueva)
+      void ahora()
+    }, 5000)
+    return () => window.clearInterval(id)
+  }, [nueva, puedeSola, ahora])
+
+  return { hay: nueva !== null, ahora }
 }

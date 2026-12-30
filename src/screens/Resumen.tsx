@@ -5,6 +5,7 @@ import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
 import { descargarCierreExcel } from '../excel'
 import { descargarCSV } from '../store'
+import { useDia } from '../useDia'
 import type { Bolsa, Compania, Datos, ResumenDia, Turno } from '../types'
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
   vista: 'cuadre' | 'dia'
   /** Día con el que abre (viene del Panel); si no, hoy. */
   fechaInicial?: string | null
+  /** Días que ya están cargados. */
+  dias: string[]
+  verDia: (dia: string | null) => void
   /** Para ir a cerrar los turnos abiertos. */
   irAbiertos?: () => void
 }
@@ -24,11 +28,13 @@ interface Columna {
   turnos: Turno[]
 }
 
-export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos }: Props) {
+export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, dias, verDia }: Props) {
   const [fecha, setFecha] = useState(fechaInicial ?? hoy())
+  const listo = useDia(fecha, dias, verDia)
   const [exportando, setExportando] = useState(false)
 
-  const turnos = datos.turnos.filter((t) => t.fecha === fecha)
+  // Hasta que el día esté cargado no se muestra ni se deja escribir nada.
+  const turnos = listo ? datos.turnos.filter((t) => t.fecha === fecha) : []
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
   const resumen: ResumenDia = datos.resumenes[fecha] ?? { fecha, out: {}, deposito: 0, bolsas: [] }
 
@@ -40,7 +46,7 @@ export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos }: 
       <div className="turno-head no-print">
         <h2>{vista === 'cuadre' ? 'Cuadre diario' : 'Resumen DIA (IN / OUT / PROFIT)'}</h2>
         <label>
-          Fecha <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          Fecha <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
         </label>
         <div className="acciones-head">
           <button
@@ -69,7 +75,8 @@ export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos }: 
           Hay {abiertos.length} turno(s) abierto(s) este día. El resumen cambia hasta que se cierren.
         </p>
       )}
-      {turnos.length === 0 && <p className="muted">No hay turnos para {fecha}.</p>}
+      {!listo && <p className="muted">Cargando el día {fecha}…</p>}
+      {listo && turnos.length === 0 && <p className="muted">No hay turnos para {fecha}.</p>}
 
       {turnos.length > 0 && vista === 'cuadre' && <TurnosDelDia datos={datos} turnos={turnos} />}
       {abiertos.length > 0 && vista === 'cuadre' && (
