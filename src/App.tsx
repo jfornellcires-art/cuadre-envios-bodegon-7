@@ -27,6 +27,9 @@ export default function App() {
     operadoraBase,
     cargando,
     aviso,
+    estadoCola,
+    rechazos,
+    olvidarRechazos,
     actualizar,
     recargar,
     verDia,
@@ -103,7 +106,7 @@ export default function App() {
 
   // Se actualiza sola solo si no se pierde nada: viendo hoy, sin avisos de guardado y sin operadora escogida a mano.
   const enHoy = dias.every((d) => d === hoy())
-  const actualizacion = useActualizacion(enHoy && !aviso && actual !== 'turnos/cuadrar', esperarGuardado)
+  const actualizacion = useActualizacion(enHoy && !aviso && !estadoCola.falla && rechazos.length === 0 && actual !== 'turnos/cuadrar', esperarGuardado)
 
   return (
     <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
@@ -174,7 +177,34 @@ export default function App() {
         />
       )}
 
-      {equipoOk && aviso && <p className="aviso no-print">{aviso}</p>}
+      {rechazos.length > 0 && (
+        <div className="aviso-equipo aviso-espacio no-print" role="alert">
+          <span>
+            {rechazos.map((r, i) => (
+              <div key={i}>⚠️ {r}</div>
+            ))}
+          </span>
+          <button onClick={olvidarRechazos}>Entendido</button>
+        </div>
+      )}
+
+      {sesion && estadoCola.falla && (
+        <div className="aviso-equipo no-print" role="alert">
+          <span>
+            ⚠️ <strong>Lo escrito todavía no llega a la nube.</strong> Está guardado en esta PC y se envía solo en cuanto haya
+            conexión. Puede seguir trabajando.
+          </span>
+        </div>
+      )}
+
+      {!(sesion && estadoCola.falla) && equipoOk && !cargando && (sesion ? estadoCola.ajenos : estadoCola.total) > 0 && (
+        <p className="aviso no-print">
+          En esta PC hay cambios que todavía no llegan a la nube. Se envían cuando entre aquí quien los escribió o la
+          encargada.
+        </p>
+      )}
+
+      {equipoOk && aviso && !estadoCola.falla && <p className="aviso no-print">{aviso}</p>}
 
       {equipoOk && cargando && <p className="card">Cargando…</p>}
 
