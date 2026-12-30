@@ -9,7 +9,7 @@ import {
   type Revision,
 } from '../calc'
 import { AVISO_MONTO_MAL, hayMontoMal, MoneyInput } from '../MoneyInput'
-import { horaActual, usd } from '../money'
+import { horaActual, hoy, usd } from '../money'
 import type { Datos, LineaTurno, Turno } from '../types'
 
 interface Props {
@@ -83,6 +83,13 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           {turno.cierre ? ` – ${turno.cierre}` : ''}
         </span>
       </div>
+
+      {editable && turno.fecha !== hoy() && (
+        <p className="aviso turno-viejo" role="alert">
+          ⚠️ <strong>Este turno es del {turno.fecha}, no de hoy.</strong> Quedó abierto. Ciérrelo antes de empezar el de hoy:
+          lo que escriba aquí cuenta para el {turno.fecha}.
+        </p>
+      )}
 
       <p className="hint no-print">
         Por cada compañía escriba el total cobrado (cash + débito, con fee), cuánto de ese total fue con

@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  borrarPendiente,
+  cambios,
+  conflicto,
+  escribirPendiente,
+  fechaDe,
+  igual,
+  leerCola,
+  operadoraDe,
+  unir,
+  yaEnviadoPorOtra,
+  type Config,
+  type Pendiente,
+} from './cola'
 import { hoy } from './money'
-import type { Datos, ResumenDia } from './types'
+import type { Datos, ResumenDia, Turno } from './types'
 
 /**
  * Capa de datos v2: todo se guarda en la nube (Cloudflare D1) a través de /api.
@@ -23,13 +37,19 @@ export const EVENTO_EQUIPO_NO = 'cuadre:equipo-no-autorizado'
 
 export class ErrorApi extends Error {
   status: number
-  constructor(status: number, mensaje: string) {
+  /** El equipo dejó de estar autorizado (no es que se rechazó lo que se mandó). */
+  equipoNo: boolean
+  constructor(status: number, mensaje: string, equipoNo = false) {
     super(mensaje)
     this.status = status
+    this.equipoNo = equipoNo
   }
 }
 
-export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
+/** Con internet malo una petición puede quedarse colgada: pasado este tiempo se da por fallida. */
+const ESPERA_MS = 30_000
+
+export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown, esperaMs = ESPERA_MS): Promise<T> {
   const token = localStorage.getItem(CLAVE_TOKEN)
   const equipo = localStorage.getItem(CLAVE_EQUIPO)
   const res = await fetch(`/api/${ruta}`, {
@@ -40,10 +60,11 @@ export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Pr
       ...(equipo ? { 'x-equipo': equipo } : {}),
     },
     body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
+    signal: AbortSignal.timeout(esperaMs),
   })
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; equipo?: boolean }
   if (res.status === 403 && data.equipo === false) window.dispatchEvent(new Event(EVENTO_EQUIPO_NO))
-  if (!res.ok) throw new ErrorApi(res.status, data.error ?? `Error ${res.status}`)
+  if (!res.ok) throw new ErrorApi(res.status, data.error ?? `Error ${res.status}`, data.equipo === false)
   return data
 }
 
@@ -106,7 +127,7 @@ export const textoEspacio = ({ usado, limite }: Espacio) => {
 
 export const cambiarPin = (id: string, pin: string) => api('pin', 'PUT', { id, pin })
 
-export const importarRespaldo = (d: Datos) => api<{ turnos: number }>('importar', 'POST', d)
+export const importarRespaldo = (d: Datos) => api<{ turnos: number }>('importar', 'POST', d, 5 * 60_000)
 
 /** Datos de la versión 1 que quedaron guardados en este navegador, si hay. */
 export function datosV1(): Datos | null {
@@ -121,18 +142,69 @@ export function datosV1(): Datos | null {
 }
 export const olvidarV1 = () => localStorage.removeItem(CLAVE_V1)
 
+/** Espera entre reintentos cuando no se pudo guardar. */
+const REINTENTOS_MS = [5_000, 10_000, 20_000, 30_000]
+
+export interface EstadoCola {
+  /** Cambios que todavía no llegan a la nube. */
+  total: number
+  /** De esos, los que no puede mandar quien está dentro (son de otra operadora o de la encargada). */
+  ajenos: number
+  /** El último intento falló; se está reintentando. */
+  falla: boolean
+}
+
+const puedeMandar = (s: Sesion, p: Pendiente) => s.tipo === 'admin' || operadoraDe(p) === s.operadoraId
+
+/** Lo que hay en la nube para ese cambio. */
+const enDatos = (d: Datos, p: Pendiente): unknown => {
+  if (p.clave === 'config') return { companias: d.companias, operadoras: d.operadoras } satisfies Config
+  if (operadoraDe(p) !== null) return d.turnos.find((t) => `turnos/${t.id}` === p.clave)
+  return d.resumenes[fechaDe(p)!]
+}
+
+/** Pone encima de lo leído de la nube lo que todavía no se ha mandado. */
+function conPendientes(d: Datos, cola: Iterable<Pendiente>, s: Sesion, dias: string[] | null): Datos {
+  let r = d
+  for (const p of cola) {
+    if (!puedeMandar(s, p)) continue
+    const nube = enDatos(r, p)
+    if (conflicto(p, nube)) continue // se avisa al intentar mandarlo
+    const u = unir(p.base, p.doc, nube)
+    if (p.clave === 'config') {
+      r = { ...r, ...(u as Config) }
+    } else if (operadoraDe(p) !== null) {
+      const t = u as Turno
+      if (nube) r = { ...r, turnos: r.turnos.map((x) => (x.id === t.id ? t : x)) }
+      else if (!dias || dias.includes(t.fecha) || t.estado === 'abierto') r = { ...r, turnos: [...r.turnos, t] }
+    } else if (nube || !dias || dias.includes(fechaDe(p)!)) {
+      r = { ...r, resumenes: { ...r.resumenes, [fechaDe(p)!]: u as ResumenDia } }
+    }
+  }
+  return r
+}
+
 export function useNube() {
   const [datos, setDatos] = useState<Datos | null>(null)
   const [sesion, setSesion] = useState<Sesion | null>(null)
   const [cargando, setCargando] = useState(() => !!localStorage.getItem(CLAVE_TOKEN))
   const [aviso, setAviso] = useState('')
   const ref = useRef<Datos | null>(null)
-  const enviando = useRef(0)
-  /** Guardados en camino, para esperar a que terminen. */
-  const pendientes = useRef(new Set<Promise<void>>())
+  /** Cambios sin confirmar por la nube; también están en el disco de esta PC. */
+  const [colaInicial] = useState(leerCola)
+  const cola = useRef(colaInicial)
+  const [estadoCola, setEstadoCola] = useState<EstadoCola>({ total: colaInicial.size, ajenos: 0, falla: false })
+  /** Lo que la nube no aceptó, para que se vea hasta que alguien lo lea. */
+  const [rechazos, setRechazos] = useState<string[]>([])
+  /** Envío en marcha; solo uno a la vez, para que los cambios lleguen en orden. */
+  const enviando = useRef<Promise<void> | null>(null)
+  const comprobando = useRef(false)
+  const fallos = useRef(0)
+  const reloj = useRef(0)
+  const sesionRef = useRef<Sesion | null>(null)
   /** Cuenta los guardados: una lectura que empezó antes de uno puede traer datos viejos. */
   const guardados = useRef(0)
-  /** Se descartó una lectura por un guardado en camino: hay que leer otra vez al terminar. */
+  /** Se descartó una lectura por un guardado que terminó a la vez: hay que leer otra vez al terminar. */
   const releer = useRef(false)
   const lectura = useRef(0)
   /** Día que se está viendo además de hoy; null = solo hoy. */
@@ -156,6 +228,7 @@ export function useNube() {
     localStorage.removeItem(CLAVE_OP_ID)
     setOperadoraBase(null)
     ref.current = null
+    sesionRef.current = null
     lectura.current++ // lo que venga en camino ya no cuenta
     setDias([])
     setDatos(null)
@@ -170,19 +243,22 @@ export function useNube() {
     try {
       const r = await api<{ datos: Datos; sesion: SesionApi }>(`estado?dias=${pedidos.join(',')}`)
       if (n !== lectura.current) return // ya hay una lectura más nueva en camino
-      if (enviando.current > 0 || g !== guardados.current) {
-        // No pisar cambios que se están guardando: se lee otra vez al terminar.
+      if (g !== guardados.current) {
+        // Algo se guardó mientras se leía: esto puede ser viejo. Se lee otra vez al terminar.
         releer.current = true
-        if (enviando.current === 0) void recargarRef.current()
+        if (!enviando.current && !comprobando.current) void recargarRef.current()
         return
       }
       releer.current = false
       setDias(pedidos)
-      ref.current = r.datos
-      setDatos(r.datos)
-      setSesion(aSesion(r.sesion))
+      const s = aSesion(r.sesion)
+      ref.current = conPendientes(r.datos, cola.current.values(), s, pedidos)
+      sesionRef.current = s
+      setDatos(ref.current)
+      setSesion(s)
       esDev.current = r.sesion.rol === 'dev'
       setAviso('')
+      void enviarColaRef.current()
     } catch (e) {
       if (e instanceof ErrorApi && e.status === 401) {
         // Si venció la sesión de encargada, se vuelve a la de la operadora.
@@ -192,6 +268,8 @@ export function useNube() {
           localStorage.removeItem(CLAVE_TOKEN_OP)
           localStorage.removeItem(CLAVE_OP_ID)
           setOperadoraBase(null)
+          sesionRef.current = null
+          void recargarRef.current()
           return
         } else salirLocal()
       }
@@ -214,15 +292,16 @@ export function useNube() {
     [recargar],
   )
 
-  /** Espera a que terminen los guardados en camino. */
+  /** Espera a que termine el envío en marcha. Si falla no espera los reintentos: lo pendiente queda en el disco. */
   const esperarGuardado = useCallback(async () => {
-    while (pendientes.current.size) await Promise.all(pendientes.current)
+    while (enviando.current) await enviando.current
   }, [])
 
   /** Trae TODOS los días (historial, respaldo, borrar una compañía). Solo cuando hace falta: lee la base completa. */
   const leerTodo = useCallback(async (): Promise<Datos> => {
     await esperarGuardado()
-    return (await api<{ datos: Datos }>('estado')).datos
+    const r = await api<{ datos: Datos; sesion: SesionApi }>('estado')
+    return conPendientes(r.datos, cola.current.values(), aSesion(r.sesion), null)
   }, [esperarGuardado])
 
   useEffect(() => {
@@ -244,23 +323,119 @@ export function useNube() {
     }
   }, [conSesion, recargar])
 
-  const enviar = useCallback(
-    async (envios: Promise<unknown>[]) => {
-      enviando.current++
-      guardados.current++
-      try {
-        await Promise.all(envios)
-      } catch (e) {
-        setAviso(`No se pudo guardar: ${e instanceof Error ? e.message : 'error'}`)
-        enviando.current--
-        await recargar()
-        return
+  const contarCola = useCallback(() => {
+    const s = sesionRef.current
+    const todos = [...cola.current.values()]
+    const n: EstadoCola = {
+      total: todos.length,
+      ajenos: s ? todos.filter((p) => !puedeMandar(s, p)).length : 0,
+      falla: todos.length > 0 && fallos.current > 0,
+    }
+    setEstadoCola((v) => (igual(v, n) ? v : n))
+  }, [])
+
+  /** Manda lo pendiente, de uno en uno. Lo que falla se queda en la cola y se reintenta. */
+  const enviarCola = useCallback((): Promise<void> => {
+    if (enviando.current) return enviando.current
+    window.clearTimeout(reloj.current)
+
+    const quitar = (p: Pendiente) => {
+      cola.current.delete(p.clave)
+      borrarPendiente(p.clave)
+    }
+    const rechazar = (p: Pendiente, motivo: string) => {
+      const ultimo = cola.current.get(p.clave) ?? p
+      quitar(ultimo)
+      const op = ref.current?.operadoras.find((o) => o.id === operadoraDe(ultimo))?.nombre
+      const que = p.clave === 'config' ? 'la configuración' : op ? `el turno de ${op} del ${fechaDe(p)}` : `el día ${fechaDe(p)}`
+      const lista = cambios(ultimo, ref.current?.companias ?? [])
+      setRechazos((r) => [...r, `No se guardó ${que}: ${motivo}.${lista.length ? ` Lo escrito fue: ${lista.join('; ')}.` : ''}`])
+      releer.current = true
+    }
+
+    const trabajar = async () => {
+      for (;;) {
+        const s = sesionRef.current
+        const token = localStorage.getItem(CLAVE_TOKEN)
+        const p = s && [...cola.current.values()].find((x) => puedeMandar(s, x))
+        if (!p) break
+        if (yaEnviadoPorOtra(p)) {
+          quitar(p)
+          releer.current = true
+          continue
+        }
+        try {
+          let doc = p.doc
+          let llego = false
+          if (p.reintento) {
+            const r = await api<{ datos: Datos }>(`estado?dias=${fechaDe(p) ?? hoy()}`)
+            if (!sesionRef.current || localStorage.getItem(CLAVE_TOKEN) !== token) break
+            const nube = enDatos(r.datos, p)
+            const motivo = conflicto(p, nube)
+            if (motivo) {
+              rechazar(p, motivo)
+              continue
+            }
+            doc = unir(p.base, p.doc, nube)
+            llego = igual(doc, nube) // el intento anterior sí llegó y se perdió la respuesta
+            releer.current = true
+          }
+          if (!llego) await api(p.clave, 'PUT', doc)
+          fallos.current = 0
+          guardados.current++
+          const ahora = cola.current.get(p.clave)
+          if (ahora && ahora !== p) {
+            // Se siguió escribiendo mientras se mandaba: falta mandar lo nuevo.
+            const n = { ...ahora, base: p.doc, reintento: p.reintento }
+            cola.current.set(p.clave, n)
+            escribirPendiente(n)
+          } else quitar(p)
+        } catch (e) {
+          const estado = e instanceof ErrorApi ? e.status : 0
+          if ([400, 403, 404].includes(estado) && !(e as ErrorApi).equipoNo && sesionRef.current && localStorage.getItem(CLAVE_TOKEN) === token) {
+            rechazar(p, (e as Error).message.replace(/\.$/, ''))
+            continue
+          }
+          const ahora = cola.current.get(p.clave)
+          if (ahora) {
+            const n = { ...ahora, reintento: true }
+            cola.current.set(p.clave, n)
+            escribirPendiente(n)
+          }
+          if (estado === 401) releer.current = true // al leer se resuelve la sesión vencida
+          else {
+            const espera = REINTENTOS_MS[Math.min(fallos.current++, REINTENTOS_MS.length - 1)]
+            reloj.current = window.setTimeout(() => void enviarColaRef.current(), espera)
+          }
+          break
+        }
+        contarCola()
       }
-      enviando.current--
-      if (releer.current && enviando.current === 0) void recargar()
-    },
-    [recargar],
-  )
+    }
+    const t = trabajar().finally(() => {
+      enviando.current = null
+      contarCola()
+      if (releer.current) {
+        releer.current = false
+        void recargarRef.current()
+      }
+    })
+    enviando.current = t
+    return t
+  }, [contarCola])
+  const enviarColaRef = useRef(enviarCola)
+
+  // Al volver el internet se intenta enseguida.
+  useEffect(() => {
+    const alVolver = () => {
+      if (sesionRef.current) void enviarColaRef.current()
+    }
+    window.addEventListener('online', alVolver)
+    return () => {
+      window.removeEventListener('online', alVolver)
+      window.clearTimeout(reloj.current)
+    }
+  }, [])
 
   const actualizar = useCallback(
     (fn: (d: Datos) => Datos) => {
@@ -270,22 +445,29 @@ export function useNube() {
       ref.current = nuevo
       setDatos(nuevo)
 
-      const envios: Promise<unknown>[] = []
+      const cambio = (clave: string, base: unknown, doc: unknown) => {
+        const antes = cola.current.get(clave)
+        const p: Pendiente = { clave, base: antes ? antes.base : (base ?? null), doc, reintento: antes?.reintento ?? false }
+        cola.current.set(clave, p)
+        escribirPendiente(p)
+      }
       for (const t of nuevo.turnos) {
-        if (previo.turnos.find((p) => p.id === t.id) !== t) envios.push(api(`turnos/${t.id}`, 'PUT', t))
+        const antes = previo.turnos.find((p) => p.id === t.id)
+        if (antes !== t) cambio(`turnos/${t.id}`, antes, t)
       }
       for (const [fecha, r] of Object.entries(nuevo.resumenes)) {
-        if (previo.resumenes[fecha] !== r) envios.push(api(`resumenes/${fecha}`, 'PUT', r))
+        if (previo.resumenes[fecha] !== r) cambio(`resumenes/${fecha}`, previo.resumenes[fecha], r)
       }
       if (previo.companias !== nuevo.companias || previo.operadoras !== nuevo.operadoras) {
-        envios.push(api('config', 'PUT', { companias: nuevo.companias, operadoras: nuevo.operadoras }))
+        cambio(
+          'config',
+          { companias: previo.companias, operadoras: previo.operadoras } satisfies Config,
+          { companias: nuevo.companias, operadoras: nuevo.operadoras } satisfies Config,
+        )
       }
-      if (envios.length) {
-        const p: Promise<void> = enviar(envios).finally(() => pendientes.current.delete(p))
-        pendientes.current.add(p)
-      }
+      if (cola.current.size) void enviarCola()
     },
-    [enviar],
+    [enviarCola],
   )
 
   /**
@@ -295,7 +477,9 @@ export function useNube() {
   const guardarComprobado = useCallback(
     async (r: ResumenDia) => {
       await esperarGuardado()
-      enviando.current++
+      const s = sesionRef.current
+      if ([...cola.current.values()].some((p) => s && puedeMandar(s, p))) throw new Error('Hay cambios que todavía no llegan a la nube.')
+      comprobando.current = true
       guardados.current++
       try {
         await api(`resumenes/${r.fecha}`, 'PUT', r)
@@ -306,9 +490,10 @@ export function useNube() {
           setDatos(ref.current)
         }
       } finally {
-        enviando.current--
+        guardados.current++
+        comprobando.current = false
       }
-      if (releer.current && enviando.current === 0) void recargar()
+      if (releer.current) void recargar()
     },
     [esperarGuardado, recargar],
   )
@@ -323,6 +508,16 @@ export function useNube() {
   )
 
   const salir = useCallback(async () => {
+    await esperarGuardado()
+    if (
+      fallos.current > 0 &&
+      cola.current.size &&
+      !window.confirm(
+        'Hay cambios que todavía no llegan a la nube. Quedan guardados en esta PC y se envían cuando vuelva a entrar aquí la misma persona o la encargada.\n\n¿Salir de todos modos?',
+      )
+    )
+      return
+    sesionRef.current = null
     try {
       await api('logout', 'POST')
       const tokenOp = localStorage.getItem(CLAVE_TOKEN_OP)
@@ -334,7 +529,7 @@ export function useNube() {
       // aunque falle, se sale en este equipo
     }
     salirLocal()
-  }, [salirLocal])
+  }, [salirLocal, esperarGuardado])
 
   /** Desde la sesión de una operadora: entra con el PIN de encargada sin perder la sesión de la operadora. */
   const desbloquear = useCallback(
@@ -342,6 +537,7 @@ export function useNube() {
       if (sesion?.tipo !== 'operadora') return
       const tokenOp = localStorage.getItem(CLAVE_TOKEN)
       const r = await api<{ token: string }>('login', 'POST', { quien: 'admin', pin })
+      sesionRef.current = null // hasta leer con la sesión nueva no se manda nada
       if (tokenOp) localStorage.setItem(CLAVE_TOKEN_OP, tokenOp)
       localStorage.setItem(CLAVE_OP_ID, sesion.operadoraId)
       localStorage.setItem(CLAVE_TOKEN, r.token)
@@ -355,6 +551,8 @@ export function useNube() {
   const bloquear = useCallback(async () => {
     const tokenOp = localStorage.getItem(CLAVE_TOKEN_OP)
     if (!tokenOp) return
+    await esperarGuardado()
+    sesionRef.current = null
     try {
       await api('logout', 'POST')
     } catch {
@@ -365,7 +563,7 @@ export function useNube() {
     localStorage.removeItem(CLAVE_OP_ID)
     setOperadoraBase(null)
     await recargar()
-  }, [recargar])
+  }, [recargar, esperarGuardado])
 
   return {
     datos,
@@ -374,6 +572,9 @@ export function useNube() {
     operadoraBase,
     cargando,
     aviso,
+    estadoCola,
+    rechazos,
+    olvidarRechazos: () => setRechazos([]),
     actualizar,
     recargar,
     verDia,

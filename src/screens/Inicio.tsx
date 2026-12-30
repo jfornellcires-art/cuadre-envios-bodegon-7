@@ -47,6 +47,8 @@ export function Inicio({ datos, ir, dia, onDia, dias, verDia }: Props) {
   }, [])
   const turnos = datos.turnos.filter((t) => t.fecha === fecha)
   const abiertos = turnos.filter((t) => t.estado === 'abierto')
+  // De días anteriores al de hoy: siempre están en `datos`, sin importar el día que se vea.
+  const olvidados = datos.turnos.filter((t) => t.estado === 'abierto' && t.fecha < hoy())
   const cuadres = turnos.map((t) => ({ t, c: cuadreTurno(t) }))
   const recibos = r2(cuadres.reduce((a, x) => a + x.c.totalRecibos, 0))
   const diferencia = r2(cuadres.reduce((a, x) => a + x.c.diferencia, 0))
@@ -82,6 +84,15 @@ export function Inicio({ datos, ir, dia, onDia, dias, verDia }: Props) {
         </label>
         {!esHoy && <button onClick={() => onDia(null)}>Volver a hoy</button>}
       </div>
+      {olvidados.length > 0 && (
+        <div className="aviso-equipo" role="alert">
+          <span>
+            ⚠️ <strong>{olvidados.length === 1 ? 'Quedó un turno abierto' : `Quedaron ${olvidados.length} turnos abiertos`} de otro día:</strong>{' '}
+            {olvidados.map((t) => `${nombre(t.operadoraId)} (${t.fecha})`).join(', ')}.
+          </span>
+          <button onClick={() => ir('turnos/abiertos')}>Ver turnos abiertos</button>
+        </div>
+      )}
       {esHoy && espacio && espacioCasiLleno(espacio) && (
         <div className="aviso-equipo aviso-espacio" role="alert">
           <span>

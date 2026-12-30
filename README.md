@@ -29,6 +29,12 @@ El punto es decimal (`12.50`). La coma con 1 o 2 números después también (`12
 Al salir de la casilla el monto queda ordenado (`$1,250.75`). Lo que no se entiende (`12a`) queda en rojo, no se guarda y no deja
 cerrar el turno ni el día.
 
+### Si falla el internet
+
+Cada cambio queda primero en la PC y se borra de ahí cuando la nube confirma. Si no llega, un aviso lo dice y la app reintenta sola,
+aunque se cierre la ventana. Al reintentar solo se imponen los campos que se tocaron en esa PC. Si mientras tanto el turno o el día
+se cerró en otro equipo, no se guarda y la app muestra los montos que se habían escrito. Sin internet la página no se puede abrir de cero.
+
 ### Fórmula del cuadre
 
 - Cash = efectivo contado − fondo inicial
