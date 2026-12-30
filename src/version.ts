@@ -80,7 +80,7 @@ const CLAVE_INTENTO = 'cuadre-envios-bodegon-7:version-intentada'
 
 /** ¿Hay algo a medio escribir? El cursor en una casilla, o un formulario con texto sin enviar. */
 function aMedias(): boolean {
-  if (document.activeElement?.matches('input, select, textarea')) return true
+  if (document.activeElement?.matches('input, select, textarea') || document.querySelector('.monto-mal')) return true
   return [...document.querySelectorAll<HTMLInputElement>('form input, .abrir input, .pin input, .acciones input')].some(
     (i) => i.value !== '',
   )

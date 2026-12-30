@@ -1,44 +1,78 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { leerMonto, usd } from './money'
 
 interface Props {
   value: number
   onChange: (n: number) => void
   disabled?: boolean
-  entero?: boolean
   label?: string
 }
 
-/** Campo numérico que deja escribir libremente y guarda el número al salir. */
-export function MoneyInput({ value, onChange, disabled, entero, label }: Props) {
-  const [texto, setTexto] = useState(value ? String(value) : '')
-  const [previo, setPrevio] = useState(value)
+/** ¿Queda en la pantalla algún monto que no se entendió (y por eso no se guardó)? */
+export const hayMontoMal = () => document.querySelector('input.monto-mal') !== null
+export const AVISO_MONTO_MAL = 'Hay un monto en rojo que no se entiende y no se guardó. Corríjalo primero.'
 
-  // Si el valor cambia desde afuera, mostrar el nuevo valor.
-  if (value !== previo) {
-    setPrevio(value)
-    setTexto(value ? String(value) : '')
+/**
+ * Campo de dinero. Deja escribir libremente y al salir guarda el número y lo muestra ordenado ($1,250.00).
+ * Si no se entiende lo escrito, queda en rojo y no se guarda.
+ */
+export function MoneyInput({ value, onChange, disabled, label }: Props) {
+  /** Lo que se está escribiendo; null = se muestra el monto guardado. */
+  const [texto, setTexto] = useState<string | null>(null)
+  const [mal, setMal] = useState(false)
+  const editado = useRef(false)
+
+  // Al quedar fijo (turno cerrado, bolsa registrada) solo vale lo guardado.
+  if (disabled && (texto !== null || mal)) {
+    setTexto(null)
+    setMal(false)
   }
 
   const confirmar = () => {
-    const n = Number(texto.replace(/[$,\s]/g, ''))
-    const limpio = Number.isFinite(n) ? (entero ? Math.round(n) : Math.round(n * 100) / 100) : 0
-    if (limpio !== value) onChange(limpio)
-    setTexto(limpio ? String(limpio) : '')
+    // Si solo pasó por la casilla no se guarda nada: otro equipo pudo haber cambiado el monto.
+    if (!editado.current && !mal) {
+      setTexto(null)
+      return
+    }
+    editado.current = false
+    const n = leerMonto(texto ?? '')
+    setMal(n === null)
+    if (n === null) return
+    setTexto(null)
+    if (n !== value) onChange(n)
   }
 
   return (
-    <input
-      className="num"
-      inputMode="decimal"
-      aria-label={label}
-      value={texto}
-      disabled={disabled}
-      placeholder="0"
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={confirmar}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-      }}
-    />
+    <>
+      <input
+        className={mal ? 'num monto-mal' : 'num'}
+        inputMode="decimal"
+        aria-label={label}
+        aria-invalid={mal}
+        value={texto ?? (value ? usd(value) : '')}
+        disabled={disabled}
+        placeholder="0"
+        onFocus={(e) => {
+          if (mal) return
+          // Primero se pinta el número simple y luego se marca entero: así lo que se escriba lo reemplaza, no se le pega detrás.
+          flushSync(() => setTexto(value ? String(value) : ''))
+          e.target.select()
+        }}
+        onChange={(e) => {
+          editado.current = true
+          setTexto(e.target.value)
+        }}
+        onBlur={confirmar}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+      />
+      {mal && (
+        <small className="error-monto" role="alert">
+          No se entiende y no se guardó. Ej.: 1250.50
+        </small>
+      )}
+    </>
   )
 }

@@ -8,7 +8,7 @@ import {
   revisarCierre,
   type Revision,
 } from '../calc'
-import { MoneyInput } from '../MoneyInput'
+import { AVISO_MONTO_MAL, hayMontoMal, MoneyInput } from '../MoneyInput'
 import { horaActual, usd } from '../money'
 import type { Datos, LineaTurno, Turno } from '../types'
 
@@ -51,12 +51,17 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
     }))
 
   const cerrarYa = () => {
+    if (hayMontoMal()) {
+      setRevision({ errores: [AVISO_MONTO_MAL], avisos: [] })
+      return
+    }
     setRevision(null)
     cambiarTurno({ estado: 'cerrado', cierre: horaActual() })
   }
 
   const cerrar = () => {
     const r = revisarCierre(turno, datos.companias)
+    if (hayMontoMal()) r.errores.unshift(AVISO_MONTO_MAL)
     if (r.errores.length || r.avisos.length) {
       setRevision(r)
       return

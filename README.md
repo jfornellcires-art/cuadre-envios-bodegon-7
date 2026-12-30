@@ -23,6 +23,12 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
    - *Espacio en la nube:* *PIN y respaldo* muestra cuánto ocupa la base de datos y el Panel de hoy avisa al llegar al 90% de 500 MB (el máximo por base en el plan gratis de Cloudflare; los 5 GB son el total de la cuenta).
 
+### Cómo se escriben los montos
+
+El punto es decimal (`12.50`). La coma con 1 o 2 números después también (`12,50`); con 3 números separa miles (`1,250.75`).
+Al salir de la casilla el monto queda ordenado (`$1,250.75`). Lo que no se entiende (`12a`) queda en rojo, no se guarda y no deja
+cerrar el turno ni el día.
+
 ### Fórmula del cuadre
 
 - Cash = efectivo contado − fondo inicial

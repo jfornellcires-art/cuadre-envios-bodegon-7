@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MoneyInput } from '../MoneyInput'
+import { hayMontoMal, MoneyInput } from '../MoneyInput'
 import { hoy, horaActual, nuevoId } from '../money'
 import type { Datos } from '../types'
 import { TurnoEditor } from './TurnoEditor'
@@ -23,6 +23,7 @@ export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Pro
   if (abierto) return <TurnoEditor datos={datos} turno={abierto} esAdmin={esAdmin} actualizar={actualizar} />
 
   const abrir = () => {
+    if (hayMontoMal()) return // la casilla ya dice qué pasa
     if (!(fondo > 0)) {
       setFalta(true)
       return
