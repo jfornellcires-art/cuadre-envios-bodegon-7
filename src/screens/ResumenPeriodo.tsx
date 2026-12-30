@@ -2,22 +2,35 @@ import { useEffect, useMemo, useState } from 'react'
 import { totalesDia, type FilaDia } from '../calc'
 import { descargarPeriodoExcel } from '../excel'
 import { hoy, usd } from '../money'
-import { limitesPeriodo, MESES, nombreDia, nombrePeriodo, PRIMER_ANIO, resumenPeriodo, textoEstado, type DiaPeriodo, type MesPeriodo, type ResumenPeriodo as Resultado } from '../periodo'
+import {
+  esAnio,
+  esSemana,
+  limitesPeriodo,
+  lunesDe,
+  MESES,
+  nombreDia,
+  nombrePeriodo,
+  PRIMER_ANIO,
+  resumenPeriodo,
+  sumarDias,
+  textoEstado,
+  type DiaPeriodo,
+  type MesPeriodo,
+  type ResumenPeriodo as Resultado,
+} from '../periodo'
 import type { Datos } from '../types'
 
 interface Props {
-  anual: boolean
-  /** Mes que se ve (AAAA-MM); el resumen anual usa su año. */
-  mes: string
-  onMes: (mes: string) => void
+  /** Año, mes o semana que se ve (ver periodo.ts); de ahí sale qué resumen es. */
+  periodo: string
+  onPeriodo: (periodo: string) => void
   leerPeriodo: (desde: string, hasta: string) => Promise<Datos>
   irMes: (mes: string) => void
   irDia: (fecha: string) => void
 }
 
-/** Resumen de un mes o de un año. Lee la nube al entrar, al cambiar de periodo y con "Actualizar"; no se refresca solo. */
-export function ResumenPeriodo({ anual, mes, onMes, leerPeriodo, irMes, irDia }: Props) {
-  const periodo = anual ? mes.slice(0, 4) : mes
+/** Resumen de una semana, de un mes o de un año. Lee la nube al entrar, al cambiar de periodo y con "Actualizar"; no se refresca solo. */
+export function ResumenPeriodo({ periodo, onPeriodo, leerPeriodo, irMes, irDia }: Props) {
   const [leido, setLeido] = useState<{ periodo: string; datos: Datos } | null>(null)
   const [error, setError] = useState('')
   const [intento, setIntento] = useState(0)
@@ -39,9 +52,9 @@ export function ResumenPeriodo({ anual, mes, onMes, leerPeriodo, irMes, irDia }:
     setError('')
     setIntento((n) => n + 1)
   }
-  const cambiar = (m: string) => {
+  const cambiar = (p: string) => {
     setError('')
-    onMes(m)
+    onPeriodo(p)
   }
 
   const r = useMemo(() => (leido?.periodo === periodo ? resumenPeriodo(leido.datos, periodo, hoy()) : null), [leido, periodo])
@@ -50,7 +63,7 @@ export function ResumenPeriodo({ anual, mes, onMes, leerPeriodo, irMes, irDia }:
   return (
     <div className="card">
       <div className="turno-head no-print">
-        <Selector anual={anual} mes={mes} onMes={cambiar} />
+        <Selector periodo={periodo} onPeriodo={cambiar} />
         <div className="acciones-head">
           <button
             className="primary"
@@ -66,7 +79,7 @@ export function ResumenPeriodo({ anual, mes, onMes, leerPeriodo, irMes, irDia }:
               }
             }}
           >
-            {exportando ? 'Creando Excel…' : `Exportar Excel del ${anual ? 'año' : 'mes'}`}
+            {exportando ? 'Creando Excel…' : `Exportar Excel ${esSemana(periodo) ? 'de la semana' : esAnio(periodo) ? 'del año' : 'del mes'}`}
           </button>
           <button onClick={() => window.print()}>Imprimir</button>
           <button disabled={!r && !error} onClick={releer}>
@@ -77,34 +90,50 @@ export function ResumenPeriodo({ anual, mes, onMes, leerPeriodo, irMes, irDia }:
       <h3 className="print-title">RESUMEN · {nombrePeriodo(periodo)}</h3>
       {error && <p className="error">{error}</p>}
       {!r && !error && <p className="muted">Cargando {nombrePeriodo(periodo)}…</p>}
-      {r && !hayDatos && <p className="muted">No hay turnos en {nombrePeriodo(periodo)}.</p>}
-      {r && hayDatos && <Contenido r={r} anual={anual} irMes={irMes} irDia={irDia} />}
+      {r && !hayDatos && <p className="muted">No hay turnos en {esSemana(periodo) ? 'esta semana' : nombrePeriodo(periodo)}.</p>}
+      {r && hayDatos && <Contenido r={r} irMes={irMes} irDia={irDia} />}
     </div>
   )
 }
 
-function Selector({ anual, mes, onMes }: Pick<Props, 'anual' | 'mes' | 'onMes'>) {
-  const actual = hoy().slice(0, 7)
-  const [anio, m] = mes.split('-').map(Number)
-  const ultimo = Number(actual.slice(0, 4))
-  const anios = Array.from({ length: ultimo - PRIMER_ANIO + 1 }, (_, i) => PRIMER_ANIO + i)
+function Selector({ periodo, onPeriodo }: Pick<Props, 'periodo' | 'onPeriodo'>) {
+  const semana = esSemana(periodo)
+  const anual = esAnio(periodo)
+  // Nunca se pasa del periodo actual ni del primer año.
+  const actual = semana ? lunesDe(hoy()) : hoy().slice(0, periodo.length)
+  const primero = semana ? lunesDe(`${PRIMER_ANIO}-01-01`) : `${PRIMER_ANIO}-01`.slice(0, periodo.length)
+  const poner = (p: string) => onPeriodo(p > actual ? actual : p < primero ? primero : p)
+  const anio = Number(periodo.slice(0, 4))
+  const mes = Number(periodo.slice(5, 7))
   const texto = (y: number, n: number) => `${y}-${String(n).padStart(2, '0')}`
-  // Nunca se pasa del mes actual ni del primer año.
-  const poner = (y: number, n: number) => {
-    const p = texto(y, n)
-    onMes(p > actual ? actual : p)
+  const mover = (paso: 1 | -1) => {
+    if (semana) poner(sumarDias(periodo, 7 * paso))
+    else if (anual) poner(String(anio + paso))
+    else poner(mes + paso < 1 ? texto(anio - 1, 12) : mes + paso > 12 ? texto(anio + 1, 1) : texto(anio, mes + paso))
   }
-  const mover = (paso: number) => (anual ? poner(anio + paso, m) : poner(m + paso < 1 ? anio - 1 : m + paso > 12 ? anio + 1 : anio, ((m + paso + 11) % 12) + 1))
-  const primero = anual ? anio <= PRIMER_ANIO : mes <= `${PRIMER_ANIO}-01`
-  const final = anual ? anio >= ultimo : mes >= actual
-  const que = anual ? 'Año' : 'Mes'
+  const que = semana ? 'Semana' : anual ? 'Año' : 'Mes'
+  const anios = Array.from({ length: Number(actual.slice(0, 4)) - PRIMER_ANIO + 1 }, (_, i) => PRIMER_ANIO + i)
   return (
     <div className="elegir-periodo">
-      <button aria-label={`${que} anterior`} disabled={primero} onClick={() => mover(-1)}>
+      <button aria-label={`${que} anterior`} disabled={periodo <= primero} onClick={() => mover(-1)}>
         ◀
       </button>
-      {!anual && (
-        <select aria-label="Mes" value={m} onChange={(e) => poner(anio, Number(e.target.value))}>
+      {semana && (
+        <input
+          type="date"
+          aria-label="Un día de la semana"
+          title="Escoja cualquier día: se muestra su semana, de lunes a domingo"
+          value={periodo}
+          min={primero}
+          max={hoy()}
+          // Solo con el calendario: al escribir, el primer número ya cambiaría la semana.
+          onKeyDown={(e) => e.key !== 'Tab' && e.preventDefault()}
+          onClick={(e) => e.currentTarget.showPicker()}
+          onChange={(e) => e.target.value && poner(lunesDe(e.target.value))}
+        />
+      )}
+      {!semana && !anual && (
+        <select aria-label="Mes" value={mes} onChange={(e) => poner(texto(anio, Number(e.target.value)))}>
           {MESES.map((nombre, i) => (
             <option key={nombre} value={i + 1} disabled={texto(anio, i + 1) > actual}>
               {nombre}
@@ -112,19 +141,22 @@ function Selector({ anual, mes, onMes }: Pick<Props, 'anual' | 'mes' | 'onMes'>)
           ))}
         </select>
       )}
-      <select aria-label="Año" value={anio} onChange={(e) => poner(Number(e.target.value), m)}>
-        {anios.map((y) => (
-          <option key={y}>{y}</option>
-        ))}
-      </select>
-      <button aria-label={`${que} siguiente`} disabled={final} onClick={() => mover(1)}>
+      {!semana && (
+        <select aria-label="Año" value={anio} onChange={(e) => poner(anual ? e.target.value : texto(Number(e.target.value), mes))}>
+          {anios.map((y) => (
+            <option key={y}>{y}</option>
+          ))}
+        </select>
+      )}
+      <button aria-label={`${que} siguiente`} disabled={periodo >= actual} onClick={() => mover(1)}>
         ▶
       </button>
+      {semana && <strong>{nombrePeriodo(periodo)}</strong>}
     </div>
   )
 }
 
-function Contenido({ r, anual, irMes, irDia }: { r: Resultado; anual: boolean } & Pick<Props, 'irMes' | 'irDia'>) {
+function Contenido({ r, irMes, irDia }: { r: Resultado } & Pick<Props, 'irMes' | 'irDia'>) {
   const t = r.total
   const sinOut = r.pendientes.filter((d) => d.sinOut.length).length
   return (
@@ -154,7 +186,7 @@ function Contenido({ r, anual, irMes, irDia }: { r: Resultado; anual: boolean } 
         <TablaCompanias titulo="Compañía" filas={r.envios} />
         <TablaCompanias titulo="Otros" filas={r.otros} />
       </div>
-      {anual ? <TablaMeses r={r} irMes={irMes} /> : <TablaDias r={r} irDia={irDia} />}
+      {esAnio(r.periodo) ? <TablaMeses r={r} irMes={irMes} /> : <TablaDias r={r} irDia={irDia} />}
     </>
   )
 }
@@ -256,7 +288,7 @@ function TablaDias({ r, irDia }: { r: Resultado; irDia: (fecha: string) => void 
         {r.dias.map((d) =>
           d.estado === 'sin-turnos' ? (
             <tr key={d.fecha} className="sin-turnos">
-              <td>{nombreDia(d.fecha)}</td>
+              <td>{nombreDia(d.fecha, esSemana(r.periodo))}</td>
               <td colSpan={5} />
               <td>Sin turnos</td>
             </tr>
@@ -264,7 +296,7 @@ function TablaDias({ r, irDia }: { r: Resultado; irDia: (fecha: string) => void 
             <tr key={d.fecha}>
               <td>
                 <button className="link" title="Ver este día en DIA" onClick={() => irDia(d.fecha)}>
-                  {nombreDia(d.fecha)}
+                  {nombreDia(d.fecha, esSemana(r.periodo))}
                 </button>
               </td>
               <Celdas x={d} />

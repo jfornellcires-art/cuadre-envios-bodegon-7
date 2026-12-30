@@ -3,7 +3,7 @@ import { depositoCalculado, gananciaBodegon } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import { hojasPeriodo } from './excel'
 import { r2 } from './money'
-import { limitesPeriodo, resumenPeriodo, textoEstado } from './periodo'
+import { limitesPeriodo, lunesDe, nombreDia, nombrePeriodo, resumenPeriodo, textoEstado } from './periodo'
 import type { ResumenDia, Turno } from './types'
 
 const turno = (id: string, fecha: string, lineas: Turno['lineas'], estado: Turno['estado'] = 'cerrado'): Turno => ({
@@ -70,8 +70,27 @@ it('límites del mes, con febrero bisiesto', () => {
   expect(limitesPeriodo('2026')).toEqual({ desde: '2026-01-01', hasta: '2026-12-31' })
 })
 
+describe('resumen de la semana', () => {
+  it('va de lunes a domingo, aunque cambie de mes o de año', () => {
+    expect(['2026-12-28', '2026-12-30', '2027-01-03'].map(lunesDe)).toEqual(['2026-12-28', '2026-12-28', '2026-12-28'])
+    expect(lunesDe('2027-01-04')).toBe('2027-01-04')
+    expect(limitesPeriodo('2026-12-28')).toEqual({ desde: '2026-12-28', hasta: '2027-01-03' })
+    expect(nombrePeriodo('2026-12-28')).toBe('Semana del 28 dic 2026 al 3 ene 2027')
+    expect(nombrePeriodo('2026-12-21')).toBe('Semana del 21 dic al 27 dic 2026')
+    expect(nombreDia('2027-01-01', true)).toBe('vie 1 ene')
+  })
+
+  it('suma sus días, también los del mes anterior', () => {
+    const sem = resumenPeriodo(datos, '2026-11-30', '2026-12-05')
+    expect(sem.dias.map((d) => d.fecha)).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'])
+    expect(sem.dias.slice(1)).toEqual(mes.dias)
+    expect(sem.total.profit).toBe(r2(mes.total.profit + 10))
+    expect(sem.meses).toEqual([])
+  })
+})
+
 it('el Excel lleva los mismos totales', () => {
-  for (const r of [mes, resumenPeriodo(datos, '2026', '2026-12-05')]) {
+  for (const r of [mes, resumenPeriodo(datos, '2026-11-30', '2026-12-05'), resumenPeriodo(datos, '2026', '2026-12-05')]) {
     const [porCompania, detalle] = hojasPeriodo(r).map((h) => (h as unknown as { data: ({ value: unknown } | null)[][] }).data.map((f) => f.map((c) => c?.value)))
     expect(porCompania.find((f) => f[0] === 'GANANCIA BODEGON')?.[3]).toBe(r.total.profit)
     expect(detalle.at(-1)!.slice(0, 6)).toEqual(['TOTAL', r.total.in, r.total.out, r.total.profit, r.total.valorReal, r.total.deposito])
