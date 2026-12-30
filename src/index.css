@@ -249,3 +249,7 @@ fieldset.fijo { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* Monto que no se entendió: no se guardó */
 input.monto-mal { border-color: var(--rojo); background: #fdecec; color: var(--rojo); }
 .error-monto { display: block; color: var(--rojo); font-size: 0.72rem; white-space: normal; }
+
+/* DIA: filas 15% más bajas en las tres tablas */
+:is(.grid.dia, .grid.bolsas, .comprobacion-tabla) :is(th, td) { padding-top: 2px; padding-bottom: 2px; line-height: 1.25; }
+:is(.grid.dia, .grid.bolsas) :is(input:not([type='checkbox']), select, button.primary) { box-sizing: border-box; height: 30px; padding-top: 0; padding-bottom: 0; }
