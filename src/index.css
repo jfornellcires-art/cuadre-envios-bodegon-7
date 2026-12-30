@@ -116,6 +116,8 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .acciones-head { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Totales por compañía en el turno */
+/* 15% más angosta que la tarjeta */
+.grid.turno { width: 85%; }
 .grid.turno input { max-width: 140px; }
 /* Filas de compañías bajas, para que quepan más en pantalla */
 .grid.turno tbody td { padding-top: 2px; padding-bottom: 2px; }
@@ -129,6 +131,7 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 .grid.turno .cancelado > :last-child input { border-radius: 0 6px 6px 0; border-left: none; }
 .grid.turno tfoot .cancelado { flex-wrap: wrap; gap: 0 6px; }
 @media (max-width: 800px) {
+  .grid.turno td > input.num { width: 80px; padding-left: 4px; padding-right: 6px; }
   .grid.turno .cancelado input { font-size: 0.72rem; }
   .grid.turno tfoot .cancelado { font-size: 0.68rem; }
 }
