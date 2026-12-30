@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Menu, esDeEncargada, seccionPermitida, tituloDe, type Seccion, type VistaMenu } from './Menu'
 import { DESARROLLADOR, EVENTO_EQUIPO_NO, estadoEquipo, useNube } from './store'
 import { hoy } from './money'
+import { lunesDe } from './periodo'
 import { useRespaldoAuto } from './respaldo'
 import { useActualizacion } from './version'
 import { Configuracion } from './screens/Configuracion'
@@ -49,6 +50,8 @@ export default function App() {
   const [diaPanel, setDiaPanel] = useState<string | null>(null)
   // Mes que se ve en los resúmenes del mes y anual (AAAA-MM).
   const [mes, setMes] = useState(() => hoy().slice(0, 7))
+  // Semana que se ve en su resumen (la fecha de su lunes).
+  const [semana, setSemana] = useState(() => lunesDe(hoy()))
   // ¿Este equipo está autorizado? null = verificando.
   const [equipoOk, setEquipoOk] = useState<boolean | null>(null)
   // Se abrió la entrada del desarrollador (con su PIN, desde cualquier equipo).
@@ -80,6 +83,7 @@ export default function App() {
   const irDesdeMenu = (s: Seccion) => {
     setDiaPanel(null)
     setMes(hoy().slice(0, 7))
+    setSemana(lunesDe(hoy()))
     ir(s)
   }
 
@@ -252,12 +256,11 @@ export default function App() {
             {esAdmin && actual === 'resumen/dia' && (
               <Resumen datos={datos} actualizar={actualizar} vista="dia" fechaInicial={diaPanel} dias={dias} verDia={verDia} {...cierre} />
             )}
-            {esAdmin && (actual === 'resumen/mes' || actual === 'resumen/anual') && (
+            {esAdmin && (actual === 'resumen/semana' || actual === 'resumen/mes' || actual === 'resumen/anual') && (
               <ResumenPeriodo
                 key={actual}
-                anual={actual === 'resumen/anual'}
-                mes={mes}
-                onMes={setMes}
+                periodo={actual === 'resumen/semana' ? semana : actual === 'resumen/mes' ? mes : mes.slice(0, 4)}
+                onPeriodo={(p) => (actual === 'resumen/semana' ? setSemana(p) : actual === 'resumen/mes' ? setMes(p) : setMes(p + mes.slice(4)))}
                 leerPeriodo={leerPeriodo}
                 irMes={(m) => {
                   setMes(m)

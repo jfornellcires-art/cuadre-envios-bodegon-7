@@ -18,7 +18,7 @@ import {
 } from "./calc";
 import type { FilaDia } from "./calc";
 import { r2 } from "./money";
-import { esMes, MESES as MESES_ES, nombreDia, nombrePeriodo, textoEstado } from "./periodo";
+import { esAnio, esSemana, MESES as MESES_ES, nombreDia, nombrePeriodo, textoEstado } from "./periodo";
 import type { ResumenPeriodo } from "./periodo";
 import type { Datos, ResumenDia, Turno } from "./types";
 
@@ -496,7 +496,7 @@ export async function descargarCierreExcel(datos: Datos, fecha: string) {
   }).toFile(`CUADRE DIARIO ${fecha}.xlsx`);
 }
 
-/** Resumen de un mes o de un año: una pestaña por compañía y otra por día (o por mes). */
+/** Resumen de una semana, un mes o un año: una pestaña por compañía y otra por día (o por mes). */
 export function hojasPeriodo(r: ResumenPeriodo): Sheet<never>[] {
   const titulo = (columnas: number): Row => [
     txt(nombrePeriodo(r.periodo).toUpperCase(), {
@@ -544,13 +544,13 @@ export function hojasPeriodo(r: ResumenPeriodo): Sheet<never>[] {
     num(x.deposito, estilo),
   ];
   const encMontos = [enc("IN"), enc("OUT"), enc("GANANCIA"), enc("VALOR REAL"), enc("DEPOSITADO")];
-  const delMes = esMes(r.periodo);
-  const detalle: Row[] = delMes
+  const porDia = !esAnio(r.periodo);
+  const detalle: Row[] = porDia
     ? [
         titulo(8),
         [enc("DIA"), ...encMontos, enc("# RECIBO"), enc("ESTADO")],
         ...r.dias.map((d): Row => [
-          nombre(nombreDia(d.fecha)),
+          nombre(nombreDia(d.fecha, esSemana(r.periodo))),
           ...(d.estado === "sin-turnos" ? Array.from({ length: 5 }, () => vacio()) : montos(d)),
           txt(d.numero),
           txt((textoEstado(d) + (d.sinRegistrar ? " · depósito sin registrar" : "")).toUpperCase(), {
@@ -581,9 +581,9 @@ export function hojasPeriodo(r: ResumenPeriodo): Sheet<never>[] {
   return [
     { sheet: "POR COMPANIA", data: compania, columns: [22, 14, 14, 14].map(ancho), stickyRowsCount: 1 },
     {
-      sheet: delMes ? "POR DIA" : "POR MES",
+      sheet: porDia ? "POR DIA" : "POR MES",
       data: detalle,
-      columns: [14, 14, 14, 14, 14, 14, 18, delMes ? 38 : 16].map(ancho),
+      columns: [14, 14, 14, 14, 14, 14, 18, porDia ? 38 : 16].map(ancho),
       orientation: "landscape",
       stickyRowsCount: 2,
     },

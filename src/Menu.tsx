@@ -9,6 +9,7 @@ export type Seccion =
   | 'turnos/cuadrar'
   | 'resumen/cuadre'
   | 'resumen/dia'
+  | 'resumen/semana'
   | 'resumen/mes'
   | 'resumen/anual'
   | 'turnos/abiertos'
@@ -56,9 +57,10 @@ export const MENU: Grupo[] = [
     ],
   },
   {
-    titulo: 'Mes y año',
+    titulo: 'Semana, mes y año',
     roles: ['admin'],
     items: [
+      { id: 'resumen/semana', texto: 'Resumen de la semana' },
       { id: 'resumen/mes', texto: 'Resumen del mes' },
       { id: 'resumen/anual', texto: 'Resumen anual' },
     ],
