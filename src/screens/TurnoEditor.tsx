@@ -2,14 +2,16 @@ import { useState } from 'react'
 import {
   ETIQUETA_ESTADO,
   LINEA_VACIA,
+  cashLinea,
   companiasVisibles,
+  conCobro,
   cuadreTurno,
   estadoCuadre,
   revisarCierre,
   type Revision,
 } from '../calc'
 import { AVISO_MONTO_MAL, hayMontoMal, MoneyInput } from '../MoneyInput'
-import { horaActual, hoy, usd } from '../money'
+import { horaActual, hoy, r2, usd } from '../money'
 import type { Datos, LineaTurno, Turno } from '../types'
 
 interface Props {
@@ -34,7 +36,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       turnos: d.turnos.map((t) => (t.id === turno.id ? { ...t, ...cambio } : t)),
     }))
 
-  const cambiarLinea = (companiaId: string, campo: keyof LineaTurno, valor: number) =>
+  const editarLinea = (companiaId: string, fn: (l: LineaTurno) => LineaTurno) =>
     actualizar((d) => ({
       ...d,
       turnos: d.turnos.map((t) =>
@@ -43,12 +45,15 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
               ...t,
               lineas: {
                 ...t.lineas,
-                [companiaId]: { ...(t.lineas[companiaId] ?? LINEA_VACIA), [campo]: valor },
+                [companiaId]: fn(t.lineas[companiaId] ?? LINEA_VACIA),
               },
             }
           : t,
       ),
     }))
+
+  const cambiarLinea = (companiaId: string, campo: keyof LineaTurno, valor: number) =>
+    editarLinea(companiaId, (l) => ({ ...l, [campo]: valor }))
 
   const cerrarYa = () => {
     if (hayMontoMal()) {
@@ -92,16 +97,16 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       )}
 
       <p className="hint no-print">
-        Por cada compañía escriba el total cobrado (cash + débito, con fee), cuánto de ese total fue con
-        débito / tarjeta y las entregas (pagos en cash a clientes). Lo cancelado por débito no se resta
-        del cash.
+        Por cada compañía escriba lo cobrado en cash y lo cobrado con débito / tarjeta (con fee); el total se
+        suma solo. Escriba también las entregas (pagos en cash a clientes). Lo cancelado por débito no se
+        resta del cash.
       </p>
       <table className="grid turno">
         <thead>
           <tr>
             <th>Compañía</th>
             <th>Total (cash + débito)</th>
-            <th>Débito / tarjeta</th>
+            <th>Cash / débito</th>
             <th>Entregas</th>
             <th>Cancelados</th>
           </tr>
@@ -109,30 +114,35 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
         <tbody>
           {companias.map((co) => {
             const l = turno.lineas[co.id] ?? LINEA_VACIA
-            const mal = (l.debitos || 0) > (l.recibos || 0) + 0.005
+            const mal = cashLinea(l) < -0.005
             return (
               <tr key={co.id} className={mal ? 'mal' : undefined}>
                 <td>{co.nombre}</td>
+                <td className="num total">{usd(l.recibos)}</td>
                 <td>
-                  <MoneyInput
-                    label={`Total ${co.nombre}`}
-                    value={l.recibos}
-                    disabled={!editable}
-                    onChange={(v) => cambiarLinea(co.id, 'recibos', v)}
-                  />
-                </td>
-                <td>
-                  {co.tieneDebitos ? (
-                    <MoneyInput
-                      label={`Débito ${co.nombre}`}
-                      value={l.debitos}
-                      disabled={!editable}
-                      onChange={(v) => cambiarLinea(co.id, 'debitos', v)}
-                    />
-                  ) : (
-                    <span className="muted">—</span>
-                  )}
-                  {mal && <div className="error-linea">Débito mayor que el total</div>}
+                  <div className={co.tieneDebitos ? 'partido' : 'partido solo-cash'}>
+                    <div>
+                      <small>cash</small>
+                      <MoneyInput
+                        label={`Cash ${co.nombre}`}
+                        value={cashLinea(l)}
+                        disabled={!editable}
+                        onChange={(v) => editarLinea(co.id, (x) => conCobro(x, 'cash', v))}
+                      />
+                    </div>
+                    {co.tieneDebitos && (
+                      <div>
+                        <small>débito</small>
+                        <MoneyInput
+                          label={`Débito ${co.nombre}`}
+                          value={l.debitos}
+                          disabled={!editable}
+                          onChange={(v) => editarLinea(co.id, (x) => conCobro(x, 'debito', v))}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {mal && <div className="error-linea">Cash en negativo</div>}
                 </td>
                 <td>
                   {co.tipo === 'envio' ? (
@@ -148,7 +158,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
                 </td>
                 <td>
                   {co.tieneCancelados ? (
-                    <div className="cancelado">
+                    <div className="partido">
                       <div>
                         <small>cash</small>
                         <MoneyInput
@@ -180,10 +190,15 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
           <tr>
             <th>Totales</th>
             <th className="num">{usd(c.totalRecibos)}</th>
-            <th className="num">{usd(c.totalDebitos)}</th>
+            <th className="num">
+              <div className="partido">
+                <span>{usd(r2(c.totalRecibos - c.totalDebitos))}</span>
+                <span>{usd(c.totalDebitos)}</span>
+              </div>
+            </th>
             <th className="num">{usd(c.totalEntregas)}</th>
             <th className="num">
-              <div className="cancelado">
+              <div className="partido">
                 <span>{usd(c.canceladosCash)}</span>
                 <span>{usd(c.canceladosDebito)}</span>
               </div>

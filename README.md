@@ -10,7 +10,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
 1. **Primera vez:** entrar como *Encargada / Administración* con PIN `0000`.
    En **Configuración** agregar las operadoras (PIN inicial `1234`) y cambiar el PIN de encargada.
 2. **Operadora:** entra con su nombre y PIN a la misma página con menú (*Mi turno › Turno de hoy*, *Mis turnos*, *Cambiar mi PIN*). En la misma página ve el menú de encargada con 🔒: al tocarlo pide el PIN de encargada y así puede hacer el cierre del día sin salir de su sesión (botón *Bloquear encargada* para cerrarlo), abre su turno (fondo inicial de caja), y en cada compañía escribe
-   el **total** cobrado (cash + débito, con fee) cuánto de ese total fue **débito / tarjeta** y las **entregas** (pagos en cash a clientes); el cash se calcula por dentro (total − débito).
+   lo cobrado en **cash** y con **débito / tarjeta** (con fee) y las **entregas** (pagos en cash a clientes); el **total** se calcula solo (cash + débito).
    Los cancelados se escriben aparte. Al final escribe el efectivo contado. Ve en vivo si tiene
    Sobrante, Faltante o está Cuadrada. Cierra el turno.
 3. **Encargada:** trabaja en una sola página con menú lateral (en el celular se abre con ☰):

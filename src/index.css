@@ -120,22 +120,28 @@ button.primary:disabled { opacity: 0.55; cursor: default; }
 /* Filas de compañías bajas, para que quepan más en pantalla */
 .grid.turno tbody td { padding-top: 2px; padding-bottom: 2px; }
 .grid.turno tbody input { box-sizing: border-box; height: 28px; padding-top: 0; padding-bottom: 0; }
-/* Un solo cuadro partido en dos: cash | débito */
-.grid.turno .cancelado { display: flex; width: 100%; min-width: 110px; max-width: 200px; }
-.grid.turno .cancelado > * { flex: 1 1 0; min-width: 0; width: 0; font-weight: inherit; }
-.grid.turno .cancelado small { display: block; font-size: 0.65rem; line-height: 10px; text-align: center; color: #5b6472; }
-.grid.turno .cancelado input { display: block; box-sizing: border-box; width: 100%; height: 20px; padding: 0 4px 0 2px; }
+/* Un solo cuadro partido en dos: cash | débito (cobrado y cancelados) */
+.grid.turno .partido { display: flex; width: 100%; min-width: 110px; max-width: 200px; }
+.grid.turno .partido > * { flex: 1 1 0; min-width: 0; width: 0; font-weight: inherit; }
+.grid.turno .partido small { display: block; font-size: 0.65rem; line-height: 10px; text-align: center; color: #5b6472; }
+.grid.turno .partido input { display: block; box-sizing: border-box; width: 100%; height: 20px; padding: 0 4px 0 2px; }
 /* Letra más chica para que $12,345.67 quepa sin agrandar la tabla */
-.grid.turno .cancelado input:not(:focus) { font-size: 0.75rem; }
-.grid.turno .cancelado > :first-child input { border-radius: 6px 0 0 6px; }
-.grid.turno .cancelado > :last-child input { border-radius: 0 6px 6px 0; border-left: none; }
-.grid.turno tfoot .cancelado { flex-wrap: wrap; gap: 0 6px; }
+.grid.turno .partido input:not(:focus) { font-size: 0.75rem; }
+.grid.turno .partido > :first-child input { border-radius: 6px 0 0 6px; }
+.grid.turno .partido > :last-child input { border-radius: 0 6px 6px 0; border-left: none; }
+/* Compañía sin débito: solo la mitad de cash */
+.grid.turno .solo-cash > div { flex: 0 0 50%; }
+.grid.turno .solo-cash > :first-child input { border-radius: 6px; border-left: 1px solid var(--borde); }
+.grid.turno tfoot .partido { flex-wrap: wrap; gap: 0 6px; font-size: 0.75rem; }
 @media (max-width: 800px) {
   .grid.turno td > input.num { width: 80px; padding-left: 4px; padding-right: 6px; }
   .grid.turno td > input.num:not(:focus) { font-size: 0.73rem; }
-  .grid.turno .cancelado { min-width: 130px; }
-  .grid.turno .cancelado input:not(:focus) { font-size: 0.62rem; }
-  .grid.turno tfoot .cancelado { font-size: 0.68rem; }
+  .grid.turno .partido { min-width: 130px; }
+  .grid.turno .partido input:not(:focus) { font-size: 0.62rem; }
+  /* Compañía sin débito: solo la mitad de cash */
+.grid.turno .solo-cash > div { flex: 0 0 50%; }
+.grid.turno .solo-cash > :first-child input { border-radius: 6px; border-left: 1px solid var(--borde); }
+.grid.turno tfoot .partido { font-size: 0.68rem; }
 }
 .grid.turno tr.mal td { background: #fdecec; }
 .grid.turno .error-linea { color: var(--rojo); font-size: 0.85rem; }

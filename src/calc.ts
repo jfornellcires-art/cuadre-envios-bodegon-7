@@ -6,6 +6,16 @@ export const LINEA_VACIA: LineaTurno = { recibos: 0, debitos: 0, cancelados: 0, 
 export const linea = (t: Turno, companiaId: string): LineaTurno =>
   t.lineas[companiaId] ?? LINEA_VACIA
 
+/** Cash cobrado por una compañía: se guarda el total y el débito, y el cash es la resta. */
+export const cashLinea = (l: LineaTurno) => r2((l.recibos || 0) - (l.debitos || 0))
+
+/** Cambia el cash o el débito de una línea; el otro queda igual y el total se calcula (cash + débito). */
+export function conCobro(l: LineaTurno, parte: 'cash' | 'debito', valor: number): LineaTurno {
+  const cash = parte === 'cash' ? valor : cashLinea(l)
+  const debitos = parte === 'debito' ? valor : l.debitos || 0
+  return { ...l, debitos, recibos: r2(cash + debitos) }
+}
+
 /** Montos de una línea para los reportes; los cancelados van separados en cash y débito. */
 export type CampoMonto = 'recibos' | 'debitos' | 'entregas' | 'canceladosCash' | 'canceladosDebito'
 
@@ -328,8 +338,7 @@ export function revisarCierre(t: Turno, companias: Compania[]): Revision {
   if (!(t.efectivoContado > 0) && c.cashEsperado > 0.005)
     errores.push('Falta el efectivo contado al cierre.')
   for (const [id, l] of Object.entries(t.lineas)) {
-    if ((l.debitos || 0) > (l.recibos || 0) + 0.005)
-      errores.push(`En ${nombre(id)} el débito (${(l.debitos || 0).toFixed(2)}) es mayor que el total (${(l.recibos || 0).toFixed(2)}).`)
+    if (cashLinea(l) < -0.005) errores.push(`En ${nombre(id)} el cash está en negativo (${cashLinea(l).toFixed(2)}). Corríjalo.`)
   }
   if (c.totalRecibos > 0 && c.cashCobrado < -0.005 && errores.length === 0)
     errores.push(

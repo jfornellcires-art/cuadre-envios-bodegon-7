@@ -18,7 +18,8 @@ export interface Operadora {
 
 /**
  * Montos que la operadora escribe para una compañía en su turno (USD).
- * recibos = total cobrado (cash + débito, con fee). cash = recibos − debitos.
+ * La operadora escribe cash y débito; se guarda recibos = total cobrado (cash + débito, con fee) y debitos.
+ * cash = recibos − debitos (ver conCobro en calc.ts).
  * entregas = pagos en cash a clientes que cobran un envío (sale de la caja).
  */
 export interface LineaTurno {
