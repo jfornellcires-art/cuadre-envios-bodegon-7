@@ -15,13 +15,6 @@ export const cashNetoLinea = (l: LineaTurno) => r2(cashLinea(l) - (l.cancelados 
 /** Débito de una compañía ya rebajado = débito − cancelados por débito (negativo si no se escribió el débito). */
 export const debitoNetoLinea = (l: LineaTurno) => r2((l.debitos || 0) - (l.canceladosDebito || 0))
 
-/**
- * Total de una compañía en la pantalla del turno, ya rebajado =
- * (cash − cancelados en cash − entregas) + (débito − cancelados por débito).
- * Solo se muestra ahí: el IN de DIA y los reportes usan lo cobrado sin restar (recibos).
- */
-export const netoLinea = (l: LineaTurno) => r2(cashNetoLinea(l) + debitoNetoLinea(l))
-
 /** Cambia el cash o el débito de una línea; el otro queda igual y el total se calcula (cash + débito). */
 export function conCobro(l: LineaTurno, parte: 'cash' | 'debito', valor: number): LineaTurno {
   const cash = parte === 'cash' ? valor : cashLinea(l)
@@ -60,7 +53,7 @@ export interface CuadreTurno {
   totalCashNeto: number
   /** Total de débito de la tabla del turno, ya rebajado = débito − cancelados por débito. */
   totalDebitoNeto: number
-  /** Total de la tabla del turno, ya rebajado = totalCashNeto + totalDebitoNeto. */
+  /** Total de la fila Totales del turno, ya rebajado (el de cada compañía va sin restar) = totalCashNeto + totalDebitoNeto. */
   totalNeto: number
   /** Cash que debe haber = totalCashNeto − débito de tienda = total − débitos − débito de tienda − entregas − cancelados en cash. */
   cashEsperado: number

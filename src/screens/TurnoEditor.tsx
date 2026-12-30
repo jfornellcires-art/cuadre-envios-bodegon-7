@@ -9,7 +9,6 @@ import {
   conCobro,
   cuadreTurno,
   estadoCuadre,
-  netoLinea,
   revisarCierre,
   type Revision,
 } from '../calc'
@@ -102,7 +101,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
       <p className="hint no-print">
         Por cada compañía escriba lo cobrado en cash y con débito / tarjeta (con fee), las entregas y los
         cancelados. Al salir del cuadro, el cash y el débito se ven ya con esas restas; al tocarlo se ve lo
-        que se escribió.
+        que se escribió. El Total de cada compañía va sin restar, igual al IN de DIA.
       </p>
       <table className="grid turno">
         <thead>
@@ -121,7 +120,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             return (
               <tr key={co.id} className={mal ? 'mal' : undefined}>
                 <td>{co.nombre}</td>
-                <td className={`num total${netoLinea(l) < 0 ? ' negativo' : ''}`}>{usd(netoLinea(l))}</td>
+                <td className={`num total${l.recibos < 0 ? ' negativo' : ''}`}>{usd(l.recibos || 0)}</td>
                 <td>
                   <div className={co.tieneDebitos ? 'partido' : 'partido solo-cash'}>
                     <div>
