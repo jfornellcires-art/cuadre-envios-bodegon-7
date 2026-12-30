@@ -18,3 +18,6 @@ export function horaActual(): string {
 
 export const nuevoId = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+
+/** "29 dic 2026, 7:45 p. m." */
+export const fechaHora = (ms: number) => new Date(ms).toLocaleString('es-US', { dateStyle: 'medium', timeStyle: 'short' })

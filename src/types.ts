@@ -62,6 +62,13 @@ export interface Bolsa {
   registrada?: string
 }
 
+export interface CierreDia {
+  /** Momento del cierre (ms). */
+  en: number
+  /** Total de recibos al cerrar, para avisar si después entró otro turno. */
+  recibos: number
+}
+
 /** Datos que la encargada completa para el resumen del día. */
 export interface ResumenDia {
   fecha: string
@@ -79,6 +86,8 @@ export interface ResumenDia {
   depositoNumero?: string
   /** Hora en que se registró el depósito (queda fijo). */
   depositoRegistrado?: string
+  /** Día cerrado por la encargada: DIA queda fijo hasta reabrirlo. */
+  cerrado?: CierreDia
 }
 
 export interface Datos {

@@ -24,6 +24,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
   const operadora = datos.operadoras.find((o) => o.id === turno.operadoraId)
   const companias = companiasVisibles(datos.companias, [turno])
   const c = cuadreTurno(turno)
+  const diaCerrado = !!datos.resumenes[turno.fecha]?.cerrado
   const estado = estadoCuadre(c.diferencia)
   const [revision, setRevision] = useState<Revision | null>(null)
 
@@ -267,7 +268,10 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             Cerrar turno
           </button>
         )}
-        {!editable && esAdmin && (
+        {!editable && esAdmin && diaCerrado && (
+          <span className="muted">El día está cerrado. Para reabrir este turno, primero reabra el día en DIA.</span>
+        )}
+        {!editable && esAdmin && !diaCerrado && (
           <button onClick={() => cambiarTurno({ estado: 'abierto', cierre: undefined })}>
             Reabrir turno
           </button>

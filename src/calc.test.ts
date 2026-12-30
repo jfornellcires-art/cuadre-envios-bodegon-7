@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos } from './calc'
+import { companiasVisibles, revisarCierre, cuadreTurno, estadoCuadre, filasDia, totalesDia, columnasCuadre, cashBolsa, cashBolsaCalculado, bolsasDelDia, comprobarBolsas, explicarDiferencia, filasCuadreDiario, gananciaBodegon, depositoCalculado, unirTurnos, pendientesDia, cambioTrasCierre } from './calc'
 import { COMPANIAS_INICIALES } from './defaults'
 import type { Bolsa, ResumenDia, Turno } from './types'
 
@@ -355,5 +355,35 @@ describe('unirTurnos', () => {
     const r = unirTurnos([t('a', '2026-12-01'), t('b', '2026-12-29')], [t('a', '2026-12-01', 'corregido'), t('c', '2026-12-10')])
     expect(r.map((x) => x.id)).toEqual(['a', 'c', 'b'])
     expect(r[0].notas).toBe('corregido')
+  })
+})
+
+describe('cerrar el día', () => {
+  const cs = COMPANIAS_INICIALES
+  const t = (o: Partial<Turno> = {}) =>
+    turno({ estado: 'cerrado', efectivoContado: 100, lineas: { ria: { recibos: 100, debitos: 0, cancelados: 0 } }, ...o })
+  const dolar = (n: number) => `$${n}`
+  const base: ResumenDia = { fecha: '2026-12-29', out: {}, deposito: 0, bolsas: [] }
+  const bolsa: Bolsa = { id: 'b', companiaId: 'ria', cash: 90, cashManual: true, numero: '1', contadoPor: '', verificado: true, notas: '', registrada: '7:00' }
+  const completo: ResumenDia = { ...base, out: { ria: 90 }, deposito: 10, depositoRegistrado: '7:00', bolsas: [bolsa] }
+
+  it('completo: no falta nada', () => {
+    expect(pendientesDia(cs, [t()], completo, dolar)).toEqual({ errores: [], avisos: [] })
+  })
+  it('con un turno abierto no deja cerrar', () => {
+    expect(pendientesDia(cs, [t({ estado: 'abierto' })], completo, dolar).errores).toHaveLength(1)
+  })
+  it('avisa de OUT, bolsas y depósito', () => {
+    expect(pendientesDia(cs, [t()], base, dolar).avisos.join(' ')).toMatch(/Sin OUT: Ria.*Falta escribir el Depósito/)
+    const r = pendientesDia(cs, [t()], { ...completo, bolsas: [], deposito: 12, depositoRegistrado: '' }, dolar).avisos.join(' ')
+    expect(r).toMatch(/Bolsas sin registrar: Ria/)
+    expect(r).toMatch(/\$12\) es distinto al Valor Real \(\$10/)
+    expect(r).toMatch(/sin registrar\.$/)
+  })
+  it('detecta turnos nuevos después del cierre', () => {
+    const cerrado = { ...completo, cerrado: { en: 1, recibos: 100 } }
+    expect(cambioTrasCierre(cerrado, [t()])).toBe(false)
+    expect(cambioTrasCierre(cerrado, [t(), t({ id: 'x' })])).toBe(true)
+    expect(cambioTrasCierre(completo, [t(), t()])).toBe(false)
   })
 })

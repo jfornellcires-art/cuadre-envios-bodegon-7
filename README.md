@@ -17,6 +17,8 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    - *Inicio › Panel de hoy*: turnos abiertos, recibos y sobrante/faltante del día. Con *Fecha* se ve el panel de un día anterior; las tarjetas abren ese mismo día.
    - *Resumen del día › Cuadre diario* y *DIA (IN / OUT / PROFIT)* (con una casilla de observaciones por compañía): imprimir, exportar CSV y
      **Exportar Excel del cierre** (.xlsx con las pestañas CUADRE DIARIO y DIA, con el formato de la hoja de antes).
+   - *DIA › Cerrar día* (abajo a la derecha): muestra lo que falta (OUT, bolsas, depósito, comprobación), guarda, comprueba en la nube que quedó
+     guardado y vuelve al Panel. El día queda fijo; *Reabrir día* permite corregirlo. Con turnos abiertos no se puede cerrar.
    - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
    - *Espacio en la nube:* *PIN y respaldo* muestra cuánto ocupa la base de datos y el Panel de hoy avisa al llegar al 90% de 500 MB (el máximo por base en el plan gratis de Cloudflare; los 5 GB son el total de la cuenta).

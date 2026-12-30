@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
-import { hoy, r2, usd } from '../money'
+import { cambioTrasCierre, cuadreTurno, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, gananciaBodegon } from '../calc'
+import { fechaHora, hoy, r2, usd } from '../money'
 import type { Datos } from '../types'
 import {
   espacioCasiLleno,
@@ -103,6 +103,12 @@ export function Inicio({ datos, ir, dia, onDia, dias, verDia }: Props) {
           <button onClick={() => ir('config/equipos')}>Ver equipos</button>
         </div>
       ))}
+      {listo && resumen?.cerrado && (
+        <p className={cambioTrasCierre(resumen, turnos) ? 'aviso' : 'dia-cerrado'}>
+          ✅ Día cerrado el {fechaHora(resumen.cerrado.en)}.
+          {cambioTrasCierre(resumen, turnos) && ' ⚠️ Los turnos cambiaron después del cierre: revíselo en DIA.'}
+        </p>
+      )}
       {!listo ? (
         <p className="card">Cargando el día {fecha}…</p>
       ) : (

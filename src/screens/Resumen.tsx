@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { sumaLinea, bolsaManual, comprobarBolsas, explicarDiferencia, bolsasDelDia, cashBolsa, cashBolsaCalculado, columnasCuadre, companiasVisibles, filasCuadreDiario, cuadreTurno, debitoTiendaDia, depositoCalculado, estadoCuadre, ETIQUETA_ESTADO, filasDia, totalesDia } from '../calc'
 import type { CampoMonto, ComprobacionBolsas, FilaDia } from '../calc'
 import { MoneyInput } from '../MoneyInput'
 import { horaActual, hoy, nuevoId, r2, usd } from '../money'
 import { descargarCierreExcel } from '../excel'
 import { descargarCSV } from '../store'
+import { CerrarDia } from './CerrarDia'
 import { useDia } from '../useDia'
 import type { Bolsa, Compania, Datos, ResumenDia, Turno } from '../types'
 
@@ -19,6 +20,9 @@ interface Props {
   verDia: (dia: string | null) => void
   /** Para ir a cerrar los turnos abiertos. */
   irAbiertos?: () => void
+  guardarComprobado: (r: ResumenDia) => Promise<void>
+  /** Al cerrar el día: volver al Panel de ese día. */
+  onDiaCerrado: (fecha: string) => void
 }
 
 interface Columna {
@@ -28,7 +32,7 @@ interface Columna {
   turnos: Turno[]
 }
 
-export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, dias, verDia }: Props) {
+export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, dias, verDia, guardarComprobado, onDiaCerrado }: Props) {
   const [fecha, setFecha] = useState(fechaInicial ?? hoy())
   const listo = useDia(fecha, dias, verDia)
   const [exportando, setExportando] = useState(false)
@@ -98,7 +102,16 @@ export function Resumen({ datos, actualizar, vista, fechaInicial, irAbiertos, di
         <VistaCuadre datos={datos} fecha={fecha} turnos={turnos} />
       )}
       {turnos.length > 0 && vista === 'dia' && (
-        <VistaDia datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen} />
+        <VistaDia datos={datos} fecha={fecha} turnos={turnos} resumen={resumen} guardar={guardarResumen}>
+          <CerrarDia
+            key={fecha}
+            companias={companiasVisibles(datos.companias, turnos, resumen)}
+            turnos={turnos}
+            resumen={resumen}
+            guardarComprobado={guardarComprobado}
+            onCerrado={() => onDiaCerrado(fecha)}
+          />
+        </VistaDia>
       )}
     </div>
   )
@@ -363,9 +376,11 @@ interface VistaDiaProps {
   turnos: Turno[]
   resumen: ResumenDia
   guardar: (c: Partial<ResumenDia>) => void
+  /** Cierre del día, al lado de la comprobación. */
+  children: ReactNode
 }
 
-function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
+function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDiaProps) {
   const companias = companiasVisibles(datos.companias, turnos, resumen)
   const filas = filasDia(companias, turnos, resumen)
   const envios = filas.filter((f) => f.compania.tipo === 'envio')
@@ -431,174 +446,180 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
   return (
     <>
       <h3 className="print-title">DIA · {fecha}</h3>
-      <p className="hint no-print">IN sale de los recibos de las operadoras. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
-      <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} setObservacion={setObservacion} />
-      <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} setObservacion={setObservacion} />
+      {resumen.cerrado && (
+        <p className="aviso no-print">Este día está cerrado. Para corregir algo, pulse "Reabrir día" abajo.</p>
+      )}
+      <fieldset className="fijo" disabled={!!resumen.cerrado}>
+        <p className="hint no-print">IN sale de los recibos de las operadoras. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
+        <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} setObservacion={setObservacion} />
+        <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} setObservacion={setObservacion} />
 
-      <dl className="resultado">
-        <div className="estado sobrante">
-          <dt>Ganancia Bodegón</dt>
-          <dd>{usd(ganancia)}</dd>
-        </div>
-        <div className="caja-deposito">
-          <dt>
-            Depósito del Bodegón
-            <br />
-            (Valor Real)
-          </dt>
-          <dd>{usd(depCalc.total)}</dd>
-          <dd className="nota-deposito">
-            Ganancia Bodegón {usd(depCalc.ganancia)} + OUT de Otros {usd(depCalc.outOtros)} = {usd(depCalc.total)}. El dinero
-            de Otros no va en bolsas, por eso se deposita aquí. Es final cuando estén escritos todos los OUT.
-          </dd>
-        </div>
-      </dl>
-      <dl className="resultado">
-        <div className={resumen.depositoRegistrado ? 'registrado' : undefined}>
-          <dt>Depósito del Bodegón</dt>
-          <dd className="deposito">
-            <MoneyInput
-              label="Depósito del Bodegón"
-              value={resumen.deposito}
-              disabled={!!resumen.depositoRegistrado}
-              onChange={(v) => guardar({ deposito: v })}
-            />
-            <input
-              className="recibo"
-              placeholder="# recibo"
-              aria-label="# recibo del depósito"
-              value={resumen.depositoNumero ?? ''}
-              disabled={!!resumen.depositoRegistrado}
-              onChange={(e) => guardar({ depositoNumero: e.target.value })}
-            />
-            <input
-              className="nota"
-              placeholder="Nota"
-              aria-label="Nota del depósito"
-              value={resumen.depositoNota ?? ''}
-              disabled={!!resumen.depositoRegistrado}
-              onChange={(e) => guardar({ depositoNota: e.target.value })}
-            />
-          </dd>
-          <dd className="no-print registro">
-            {resumen.depositoRegistrado ? (
-              <>
-                ✅ Registrado {resumen.depositoRegistrado}{' '}
-                <button className="link" onClick={() => guardar({ depositoRegistrado: '' })}>
-                  Corregir
+        <dl className="resultado">
+          <div className="estado sobrante">
+            <dt>Ganancia Bodegón</dt>
+            <dd>{usd(ganancia)}</dd>
+          </div>
+          <div className="caja-deposito">
+            <dt>
+              Depósito del Bodegón
+              <br />
+              (Valor Real)
+            </dt>
+            <dd>{usd(depCalc.total)}</dd>
+            <dd className="nota-deposito">
+              Ganancia Bodegón {usd(depCalc.ganancia)} + OUT de Otros {usd(depCalc.outOtros)} = {usd(depCalc.total)}. El dinero
+              de Otros no va en bolsas, por eso se deposita aquí. Es final cuando estén escritos todos los OUT.
+            </dd>
+          </div>
+        </dl>
+        <dl className="resultado">
+          <div className={resumen.depositoRegistrado ? 'registrado' : undefined}>
+            <dt>Depósito del Bodegón</dt>
+            <dd className="deposito">
+              <MoneyInput
+                label="Depósito del Bodegón"
+                value={resumen.deposito}
+                disabled={!!resumen.depositoRegistrado}
+                onChange={(v) => guardar({ deposito: v })}
+              />
+              <input
+                className="recibo"
+                placeholder="# recibo"
+                aria-label="# recibo del depósito"
+                value={resumen.depositoNumero ?? ''}
+                disabled={!!resumen.depositoRegistrado}
+                onChange={(e) => guardar({ depositoNumero: e.target.value })}
+              />
+              <input
+                className="nota"
+                placeholder="Nota"
+                aria-label="Nota del depósito"
+                value={resumen.depositoNota ?? ''}
+                disabled={!!resumen.depositoRegistrado}
+                onChange={(e) => guardar({ depositoNota: e.target.value })}
+              />
+            </dd>
+            <dd className="no-print registro">
+              {resumen.depositoRegistrado ? (
+                <>
+                  ✅ Registrado {resumen.depositoRegistrado}{' '}
+                  <button className="link" onClick={() => guardar({ depositoRegistrado: '' })}>
+                    Corregir
+                  </button>
+                </>
+              ) : (
+                <button className="primary" disabled={!resumen.deposito} onClick={() => guardar({ depositoRegistrado: horaActual() })}>
+                  Registrar depósito
                 </button>
-              </>
-            ) : (
-              <button className="primary" disabled={!resumen.deposito} onClick={() => guardar({ depositoRegistrado: horaActual() })}>
-                Registrar depósito
-              </button>
-            )}
-          </dd>
-        </div>
-      </dl>
+              )}
+            </dd>
+          </div>
+        </dl>
 
-      <h3>Bolsas de efectivo</h3>
-      <p className="hint no-print">
-        Cada compañía con OUT sale sola con su bolsa. El cash es OUT de la compañía − débitos del día; si lo cambia a
-        mano, se queda lo que escribió. Al cerrar cada bolsa, pulse "Registrar": queda guardada con la hora y no se puede cambiar (use "Corregir" si hubo un error). Use "Agregar bolsa" si una compañía lleva más de una bolsa.
-      </p>
-      <table className="grid reporte bolsas">
-        <thead>
-          <tr>
-            <th>Compañía</th>
-            <th>Cash</th>
-            <th># bolsa</th>
-            <th>Contó</th>
-            <th>Verificado</th>
-            <th>Notas</th>
-            <th>Registro</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bolsas.map((b) => (
-            <tr key={b.id} className={b.registrada ? 'registrada' : undefined}>
-              <td>
-                <select value={b.companiaId} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { companiaId: e.target.value })}>
-                  {companias.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <MoneyInput
-                  label={`Cash bolsa ${datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? ''}`}
-                  value={cashBolsa(b, turnos, resumen)}
-                  disabled={!!b.registrada}
-                  onChange={(v) => cambiarBolsa(b.id, { cash: v, cashManual: true })}
-                />
-                {(() => {
-                  const calc = cashBolsaCalculado(b.companiaId, turnos, resumen)
-                  if (b.registrada) return null
-                  if (!bolsaManual(b)) return <small className="muted bolsa-calc">OUT − débitos</small>
-                  if (b.cash === calc) return null
-                  return (
-                    <button
-                      className="link bolsa-calc no-print"
-                      title="Volver a usar OUT − débitos de la compañía"
-                      onClick={() => cambiarBolsa(b.id, { cash: 0, cashManual: false })}
-                    >
-                      Usar calculado {usd(calc)}
-                    </button>
-                  )
-                })()}
-              </td>
-              <td>
-                <input value={b.numero} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { numero: e.target.value })} />
-              </td>
-              <td>
-                <input value={b.contadoPor} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { contadoPor: e.target.value })} />
-              </td>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={b.verificado}
-                  disabled={!!b.registrada}
-                  onChange={(e) => cambiarBolsa(b.id, { verificado: e.target.checked })}
-                />
-              </td>
-              <td>
-                <input value={b.notas} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { notas: e.target.value })} />
-              </td>
-              <td className="registro">
-                {b.registrada ? (
-                  <>
-                    ✅ {b.registrada}
-                    <button className="link no-print" onClick={() => cambiarBolsa(b.id, { registrada: '' })}>
-                      Corregir
-                    </button>
-                  </>
-                ) : (
-                  <span className="no-print">
-                    <button
-                      className="primary"
-                      disabled={!cashBolsa(b, turnos, resumen)}
-                      title="Guarda la bolsa con la hora y la deja fija"
-                      // Se guarda el cash que se ve, para que no cambie si después cambia el OUT.
-                      onClick={() => cambiarBolsa(b.id, { cash: cashBolsa(b, turnos, resumen), cashManual: true, registrada: horaActual() })}
-                    >
-                      Registrar
-                    </button>
-                    {esGuardada(b) && (resumen.bolsas.filter((x) => x.companiaId === b.companiaId).length > 1 || cashBolsaCalculado(b.companiaId, turnos, resumen) === 0) && (
-                      <button className="link" title="Quitar esta bolsa de más" onClick={() => setBolsas(resumen.bolsas.filter((x) => x.id !== b.id))}>
-                        Quitar
-                      </button>
-                    )}
-                  </span>
-                )}
-              </td>
+        <h3>Bolsas de efectivo</h3>
+        <p className="hint no-print">
+          Cada compañía con OUT sale sola con su bolsa. El cash es OUT de la compañía − débitos del día; si lo cambia a
+          mano, se queda lo que escribió. Al cerrar cada bolsa, pulse "Registrar": queda guardada con la hora y no se puede cambiar (use "Corregir" si hubo un error). Use "Agregar bolsa" si una compañía lleva más de una bolsa.
+        </p>
+        <table className="grid reporte bolsas">
+          <thead>
+            <tr>
+              <th>Compañía</th>
+              <th>Cash</th>
+              <th># bolsa</th>
+              <th>Contó</th>
+              <th>Verificado</th>
+              <th>Notas</th>
+              <th>Registro</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bolsas.map((b) => (
+              <tr key={b.id} className={b.registrada ? 'registrada' : undefined}>
+                <td>
+                  <select value={b.companiaId} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { companiaId: e.target.value })}>
+                    {companias.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <MoneyInput
+                    label={`Cash bolsa ${datos.companias.find((c) => c.id === b.companiaId)?.nombre ?? ''}`}
+                    value={cashBolsa(b, turnos, resumen)}
+                    disabled={!!b.registrada}
+                    onChange={(v) => cambiarBolsa(b.id, { cash: v, cashManual: true })}
+                  />
+                  {(() => {
+                    const calc = cashBolsaCalculado(b.companiaId, turnos, resumen)
+                    if (b.registrada) return null
+                    if (!bolsaManual(b)) return <small className="muted bolsa-calc">OUT − débitos</small>
+                    if (b.cash === calc) return null
+                    return (
+                      <button
+                        className="link bolsa-calc no-print"
+                        title="Volver a usar OUT − débitos de la compañía"
+                        onClick={() => cambiarBolsa(b.id, { cash: 0, cashManual: false })}
+                      >
+                        Usar calculado {usd(calc)}
+                      </button>
+                    )
+                  })()}
+                </td>
+                <td>
+                  <input value={b.numero} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { numero: e.target.value })} />
+                </td>
+                <td>
+                  <input value={b.contadoPor} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { contadoPor: e.target.value })} />
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={b.verificado}
+                    disabled={!!b.registrada}
+                    onChange={(e) => cambiarBolsa(b.id, { verificado: e.target.checked })}
+                  />
+                </td>
+                <td>
+                  <input value={b.notas} disabled={!!b.registrada} onChange={(e) => cambiarBolsa(b.id, { notas: e.target.value })} />
+                </td>
+                <td className="registro">
+                  {b.registrada ? (
+                    <>
+                      ✅ {b.registrada}
+                      <button className="link no-print" onClick={() => cambiarBolsa(b.id, { registrada: '' })}>
+                        Corregir
+                      </button>
+                    </>
+                  ) : (
+                    <span className="no-print">
+                      <button
+                        className="primary"
+                        disabled={!cashBolsa(b, turnos, resumen)}
+                        title="Guarda la bolsa con la hora y la deja fija"
+                        // Se guarda el cash que se ve, para que no cambie si después cambia el OUT.
+                        onClick={() => cambiarBolsa(b.id, { cash: cashBolsa(b, turnos, resumen), cashManual: true, registrada: horaActual() })}
+                      >
+                        Registrar
+                      </button>
+                      {esGuardada(b) && (resumen.bolsas.filter((x) => x.companiaId === b.companiaId).length > 1 || cashBolsaCalculado(b.companiaId, turnos, resumen) === 0) && (
+                        <button className="link" title="Quitar esta bolsa de más" onClick={() => setBolsas(resumen.bolsas.filter((x) => x.id !== b.id))}>
+                          Quitar
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </fieldset>
       <div className="acciones no-print">
         <button
+          disabled={!!resumen.cerrado}
           onClick={() =>
             setBolsas([
               ...resumen.bolsas,
@@ -617,7 +638,10 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar }: VistaDiaProps) {
         <button onClick={exportar}>Exportar CSV</button>
       </div>
 
-      <Comprobacion c={comp} />
+      <div className="pie-dia">
+        <Comprobacion c={comp} />
+        {children}
+      </div>
     </>
   )
 }
