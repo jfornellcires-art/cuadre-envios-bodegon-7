@@ -132,6 +132,7 @@ export function hojaCuadre(
         | "totalDebitos"
         | "debitoTienda"
         | "totalEntregas"
+        | "canceladosCash"
         | "entregado"
         | "diferencia",
     ) => r2(cs.reduce((a, x) => a + x[k], 0));
@@ -141,6 +142,7 @@ export function hojaCuadre(
       debitos: s("totalDebitos"),
       tienda: s("debitoTienda"),
       entregas: s("totalEntregas"),
+      cancelados: s("canceladosCash"),
       entregado: s("entregado"),
       diferencia: s("diferencia"),
     };
@@ -216,9 +218,10 @@ export function hojaCuadre(
         cols.map((c) => sumaLinea(c.turnos, co.id, "entregas")),
       ),
     ),
+    // Los dos SUBTOTAL suman el TOTAL.
     fila(
       nombreCo("SUBTOTAL", { backgroundColor: AMARILLO }),
-      cuadres.map((c) => c.entregas),
+      cuadres.map((c) => r2(c.entregas + c.cancelados)),
       AMARILLO_NEGRITA,
     ),
     [],

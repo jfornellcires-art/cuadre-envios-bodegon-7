@@ -66,6 +66,14 @@ describe('Excel del cierre', () => {
     expect(filas.find((f) => f[0] === 'SOBRANTE / FALTANTE')?.[1]).toBe(372.89)
   })
 
+  it('el segundo SUBTOTAL suma entregas y cancelados en cash, y los dos llegan al TOTAL', () => {
+    const lineas = { ...turnoYanet.lineas, ria: { recibos: 3733.06, debitos: 3277.86, cancelados: 50, canceladosDebito: 30, entregas: 80 } }
+    const filas = filasDe(hojasCierre({ ...datosEjemplo, turnos: [{ ...turnoYanet, debitoTienda: 100, lineas }] }, '2026-12-19')[0])
+    const [uno, dos] = filas.filter((f) => f[0] === 'SUBTOTAL').map((f) => f[1] as number)
+    expect(dos).toBe(130)
+    expect(uno + dos).toBeCloseTo(filas.find((f) => f[0] === 'TOTAL')?.[1] as number, 2)
+  })
+
   it('arma DIA con IN / OUT / PROFIT y depósito', () => {
     const [, dia] = hojasCierre(datosEjemplo, '2026-12-19')
     const filas = filasDe(dia)
