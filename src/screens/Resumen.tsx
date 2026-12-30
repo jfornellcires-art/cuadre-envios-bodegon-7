@@ -438,6 +438,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
       ['COMPROBACIÓN DE BOLSAS', ''],
       ['Efectivo del día (turnos cerrados)', comp.efectivo],
       ...(comp.debitoTienda ? [['  Incluye débito de tienda', comp.debitoTienda]] : []),
+      ...(comp.canceladosDebito ? [['  Ya restados los cancelados por débito', comp.canceladosDebito]] : []),
       ['Total bolsas', comp.totalBolsas],
       ['Queda después de las bolsas', comp.queda],
       ['Lo que debería quedar (Ganancia Bodegón)', comp.deberia],
@@ -453,7 +454,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
         <p className="aviso no-print">Este día está cerrado. Para corregir algo, pulse "Reabrir día" abajo.</p>
       )}
       <fieldset className="fijo" disabled={!!resumen.cerrado}>
-        <p className="hint no-print">IN sale de los recibos de las operadoras. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
+        <p className="hint no-print">IN = Total (cash + débito) de cada compañía en los turnos. Escriba el OUT de cada portal; PROFIT = IN − OUT.</p>
         <TablaDia titulo="Compañía" filas={envios} t={tE} setOut={setOut} setObservacion={setObservacion} />
         <TablaDia titulo="Otros" filas={otros} t={tO} setOut={setOut} setObservacion={setObservacion} />
 
@@ -667,6 +668,7 @@ function Comprobacion({ c }: { c: ComprobacionBolsas }) {
             <td>
               Efectivo del día (todos los turnos cerrados)
               {c.debitoTienda !== 0 && <small className="muted detalle">Incluye {usd(c.debitoTienda)} de débito de tienda</small>}
+              {c.canceladosDebito !== 0 && <small className="muted detalle">Ya restados {usd(c.canceladosDebito)} de cancelados por débito</small>}
             </td>
             <td className="num">{usd(c.efectivo)}</td>
           </tr>

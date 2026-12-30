@@ -16,9 +16,9 @@ export const cashNetoLinea = (l: LineaTurno) => r2(cashLinea(l) - (l.cancelados 
 export const debitoNetoLinea = (l: LineaTurno) => r2((l.debitos || 0) - (l.canceladosDebito || 0))
 
 /**
- * Total de una compañía en la pantalla del turno, ya rebajado =
+ * Total de una compañía en un turno, ya rebajado =
  * (cash − cancelados en cash − entregas) + (débito − cancelados por débito).
- * Solo se muestra ahí: el IN de DIA y los reportes usan lo cobrado sin restar (recibos).
+ * Es la celda Total (cash + débito) del turno y el IN de DIA. El Cuadre diario usa lo cobrado sin restar (recibos).
  */
 export const netoLinea = (l: LineaTurno) => r2(cashNetoLinea(l) + debitoNetoLinea(l))
 
@@ -131,7 +131,7 @@ export interface FilaDia {
   observacion: string
 }
 
-/** Vista "DIA": IN = recibos del día, OUT lo escribe la encargada, PROFIT = IN − OUT. */
+/** Vista "DIA": IN = Total (cash + débito) de la compañía en los turnos del día (ya rebajado, netoLinea), OUT lo escribe la encargada, PROFIT = IN − OUT. */
 export function filasDia(
   companias: Compania[],
   turnosDelDia: Turno[],
@@ -139,7 +139,7 @@ export function filasDia(
 ): FilaDia[] {
   return companias.map((compania) => {
     let entrada = 0
-    for (const t of turnosDelDia) entrada += linea(t, compania.id).recibos || 0
+    for (const t of turnosDelDia) entrada += netoLinea(linea(t, compania.id))
     const out = resumen?.out[compania.id] ?? 0
     return { compania, in: r2(entrada), out: r2(out), profit: r2(entrada - out), observacion: resumen?.observaciones?.[compania.id] ?? '' }
   })
@@ -183,7 +183,7 @@ export function bolsasDelDia(companias: Compania[], turnosDelDia: Turno[], resum
 export interface ComprobacionBolsas {
   /** Hay turnos abiertos: la comprobación no es final. */
   incompleta: boolean
-  /** Efectivo del día de los turnos cerrados, sin rebajar débito de tienda, entregas ni cancelados (contado + los tres). */
+  /** Efectivo del día de los turnos cerrados = contado + débito de tienda − cancelados por débito. */
   efectivo: number
   /** Débito de tienda incluido en efectivo. */
   debitoTienda: number
@@ -192,9 +192,8 @@ export interface ComprobacionBolsas {
   queda: number
   /** PROFIT de DIA (envíos + otros) = IN − OUT. */
   ganancia: number
-  entregas: number
-  /** Cancelados en cash (los de débito no pasan por la caja). */
-  cancelados: number
+  /** Cancelados por débito ya restados en efectivo (el IN también los resta). */
+  canceladosDebito: number
   /** Lo que debería quedar = Ganancia Bodegón (IN − OUT) tal cual. Regla definitiva del usuario (20-dic). */
   deberia: number
   /** queda − deberia. */
@@ -209,18 +208,17 @@ export interface ComprobacionBolsas {
 
 /**
  * Comprueba las bolsas contra la ganancia del día.
- * El OUT de cada aplicación ya trae descontados entregas y cancelados, así que en esta comprobación
- * no se rebajan en ningún lado: efectivo del día = contado + débito de tienda + entregas + cancelados en cash = IN − débitos ± sobrantes.
+ * El IN y el OUT ya traen descontados entregas y cancelados:
+ * efectivo del día = contado + débito de tienda − cancelados por débito = IN − débitos ± sobrantes.
  * Bolsas = OUT − débitos. Lo que queda = IN − OUT ± sobrantes = ganancia cuando todo está bien contado.
  */
 export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], resumen: ResumenDia | undefined): ComprobacionBolsas {
   const cerrados = turnosDelDia.filter((t) => t.estado === 'cerrado')
   const cs = cerrados.map(cuadreTurno)
   const suma = (f: (c: CuadreTurno) => number) => r2(cs.reduce((a, c) => a + f(c), 0))
-  const efectivo = suma((c) => c.cash + c.debitoTienda + c.totalEntregas + c.canceladosCash)
+  const efectivo = suma((c) => c.cash + c.debitoTienda - c.canceladosDebito)
   const debitoTienda = suma((c) => c.debitoTienda)
-  const entregas = suma((c) => c.totalEntregas)
-  const cancelados = suma((c) => c.canceladosCash)
+  const canceladosDebito = suma((c) => c.canceladosDebito)
   const porTurnos = suma((c) => c.diferencia)
   const bolsas = bolsasDelDia(companias, cerrados, resumen)
   const totalBolsas = r2(bolsas.reduce((a, b) => a + cashBolsa(b, cerrados, resumen), 0))
@@ -238,8 +236,7 @@ export function comprobarBolsas(companias: Compania[], turnosDelDia: Turno[], re
     totalBolsas,
     queda,
     ganancia,
-    entregas,
-    cancelados,
+    canceladosDebito,
     deberia,
     diferencia,
     porTurnos,

@@ -32,7 +32,7 @@ React + TypeScript + Vite, publicada como Cloudflare Worker con archivos estáti
 - Cash que debe haber = total − débitos − entregas − cancelados en cash (los cancelados por débito van en la otra mitad del cuadro y son solo dato: no se restan); cash contado = efectivo contado, sin el fondo
 - Diferencia = cash contado − cash que debe haber (en los reportes: entregado = cash + débitos + entregas, comparado con el total)
 - Diferencia = entregado − total recibos → Sobrante (+), Faltante (−), Cuadrado (0)
-- DIA: IN = recibos del día; OUT lo escribe la encargada; PROFIT = IN − OUT.
+- DIA: IN = Total de la compañía en los turnos del día, ya rebajado (cash − cancelados cash − entregas + débito − cancelados débito); OUT lo escribe la encargada; PROFIT = IN − OUT.
 
 ## Pantallas
 1. Entrar (operadora + PIN, o encargada).

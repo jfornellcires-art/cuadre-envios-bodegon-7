@@ -37,14 +37,14 @@ describe('resumen del mes', () => {
       expect(d.profit).toBe(gananciaBodegon(datos.companias, ts, r))
       expect(d.valorReal).toBe(depositoCalculado(datos.companias, ts, r).total)
     }
-    expect(mes.dias[0]).toMatchObject({ in: 1570.3, out: 1460, profit: 110.3, valorReal: 145.3, deposito: 145.3, sinRegistrar: 0 })
+    expect(mes.dias[0]).toMatchObject({ in: 1520.3, out: 1460, profit: 60.3, valorReal: 95.3, deposito: 145.3, sinRegistrar: 0 })
   })
 
   it('las compañías, los días y el total suman igual, con las desactivadas', () => {
     const filas = [...mes.envios, ...mes.otros]
     expect(filas.map((f) => f.compania.id)).toEqual(['vigo', 'ria', 'colocar', 'boss'])
     expect(r2(filas.reduce((a, f) => a + f.profit, 0))).toBe(mes.total.profit)
-    expect(mes.total).toEqual({ in: 1950.3, out: 1460, profit: 490.3, valorReal: 525.3, deposito: 165.3, sinRegistrar: 20 })
+    expect(mes.total).toEqual({ in: 1900.3, out: 1460, profit: 440.3, valorReal: 475.3, deposito: 165.3, sinRegistrar: 20 })
   })
 
   it('dice el estado de cada día y no pasa de hoy', () => {
@@ -62,7 +62,7 @@ it('el año suma sus meses, y diciembre es igual al resumen del mes', () => {
   const anio = resumenPeriodo(datos, '2026', '2026-12-05')
   expect(anio.meses).toHaveLength(2)
   expect(anio.meses[1]).toEqual({ mes: '2026-12', ...mes.total, dias: 3, cerrados: 1 })
-  expect(anio.total.profit).toBe(500.3)
+  expect(anio.total.profit).toBe(450.3)
 })
 
 it('límites del mes, con febrero bisiesto', () => {
