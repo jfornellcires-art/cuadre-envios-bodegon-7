@@ -11,7 +11,7 @@ import {
   type Revision,
 } from '../calc'
 import { AVISO_MONTO_MAL, hayMontoMal, MoneyInput } from '../MoneyInput'
-import { horaActual, hoy, r2, usd } from '../money'
+import { horaActual, hoy, usd } from '../money'
 import type { Datos, LineaTurno, Turno } from '../types'
 
 interface Props {
@@ -98,8 +98,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <p className="hint no-print">
         Por cada compañía escriba lo cobrado en cash y lo cobrado con débito / tarjeta (con fee); el total se
-        suma solo. Escriba también las entregas (pagos en cash a clientes). Lo cancelado por débito no se
-        resta del cash.
+        suma solo. Escriba también las entregas (pagos en cash a clientes). En Totales, el cash sale
+        ya sin entregas ni cancelados en cash, y el débito sin sus cancelados.
       </p>
       <table className="grid turno">
         <thead>
@@ -192,8 +192,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th className="num">{usd(c.totalRecibos)}</th>
             <th className="num">
               <div className="partido">
-                <span>{usd(r2(c.totalRecibos - c.totalDebitos))}</span>
-                <span>{usd(c.totalDebitos)}</span>
+                <span>{usd(c.totalCashNeto)}</span>
+                <span>{usd(c.totalDebitoNeto)}</span>
               </div>
             </th>
             <th className="num">{usd(c.totalEntregas)}</th>
@@ -247,7 +247,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
 
       <dl className="resultado">
         <div>
-          <dt>Cash que debe haber (total − débitos − débito de tienda − entregas − cancelados en cash)</dt>
+          <dt>Cash que debe haber (total de cash − débito de tienda)</dt>
           <dd>{usd(c.cashEsperado)}</dd>
         </div>
         <div className={`estado ${estado}`}>

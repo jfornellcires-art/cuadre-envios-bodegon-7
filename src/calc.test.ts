@@ -332,6 +332,11 @@ describe('cash y débito por compañía', () => {
   })
 })
 
+it('los totales de cash y débito del turno salen rebajados y el cash que debe haber no cambia', () => {
+  const c = cuadreTurno(turno({ debitoTienda: 100, lineas: { ria: { recibos: 1300, debitos: 300, cancelados: 50, canceladosDebito: 20, entregas: 80 } } }))
+  expect(c).toMatchObject({ totalRecibos: 1300, totalCashNeto: 870, totalDebitoNeto: 280, cashEsperado: 770 })
+})
+
 describe('cancelados por débito', () => {
   // Turno real del 29-dic: MoneyGram 63 cancelados por débito.
   const base = (cash: number, debito?: number) =>
