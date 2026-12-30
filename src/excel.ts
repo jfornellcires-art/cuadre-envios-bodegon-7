@@ -469,6 +469,7 @@ function filasComprobacion(c: ReturnType<typeof comprobarBolsas>): Row[] {
     [enc("COMPROBACION DE BOLSAS", { backgroundColor: LILA, columnSpan: 4 }), null, null, null],
     fila("EFECTIVO DEL DIA", c.efectivo),
     ...(c.debitoTienda ? [fila("INCLUYE DEBITO DE TIENDA", c.debitoTienda)] : []),
+    ...(c.debitoNegativo ? [fila("YA RESTADO DEBITO EN NEGATIVO", c.debitoNegativo)] : []),
     fila("TOTAL BOLSAS", c.totalBolsas),
     fila("QUEDA DESPUES DE LAS BOLSAS", c.queda),
     fila("DEBERIA QUEDAR (GANANCIA BODEGON)", c.deberia),

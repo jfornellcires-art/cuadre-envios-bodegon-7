@@ -438,6 +438,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
       ['COMPROBACIÓN DE BOLSAS', ''],
       ['Efectivo del día (turnos cerrados)', comp.efectivo],
       ...(comp.debitoTienda ? [['  Incluye débito de tienda', comp.debitoTienda]] : []),
+      ...(comp.debitoNegativo ? [['  Ya restado el débito en negativo', comp.debitoNegativo]] : []),
       ['Total bolsas', comp.totalBolsas],
       ['Queda después de las bolsas', comp.queda],
       ['Lo que debería quedar (Ganancia Bodegón)', comp.deberia],
@@ -521,7 +522,7 @@ function VistaDia({ datos, fecha, turnos, resumen, guardar, children }: VistaDia
 
         <h3>Bolsas de efectivo</h3>
         <p className="hint no-print">
-          Cada compañía con OUT sale sola con su bolsa. El cash es OUT de la compañía − débito del día (el que se ve en el turno, ya sin los cancelados por débito); si lo cambia a
+          Cada compañía con OUT sale sola con su bolsa. El cash es OUT de la compañía − débito del día (el que se ve en el turno; si da negativo no se resta); si lo cambia a
           mano, se queda lo que escribió. Al cerrar cada bolsa, pulse "Registrar": queda guardada con la hora y no se puede cambiar (use "Corregir" si hubo un error). Use "Agregar bolsa" si una compañía lleva más de una bolsa.
         </p>
         <table className="grid reporte bolsas">
@@ -667,6 +668,7 @@ function Comprobacion({ c }: { c: ComprobacionBolsas }) {
             <td>
               Efectivo del día (todos los turnos cerrados)
               {c.debitoTienda !== 0 && <small className="muted detalle">Incluye {usd(c.debitoTienda)} de débito de tienda</small>}
+              {c.debitoNegativo !== 0 && <small className="muted detalle">Ya restados {usd(c.debitoNegativo)} de débito en negativo (cancelados)</small>}
             </td>
             <td className="num">{usd(c.efectivo)}</td>
           </tr>
