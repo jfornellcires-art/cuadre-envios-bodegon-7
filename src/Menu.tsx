@@ -47,20 +47,20 @@ export const MENU: Grupo[] = [
     ],
   },
   {
-    titulo: 'Mes y año',
-    roles: ['admin'],
-    items: [
-      { id: 'resumen/mes', texto: 'Resumen del mes' },
-      { id: 'resumen/anual', texto: 'Resumen anual' },
-    ],
-  },
-  {
     titulo: 'Turnos',
     roles: ['admin'],
     items: [
       { id: 'turnos/cuadrar', texto: 'Cuadrar turno de una operadora' },
       { id: 'turnos/abiertos', texto: 'Abiertos ahora' },
       { id: 'turnos/historial', texto: 'Historial' },
+    ],
+  },
+  {
+    titulo: 'Mes y año',
+    roles: ['admin'],
+    items: [
+      { id: 'resumen/mes', texto: 'Resumen del mes' },
+      { id: 'resumen/anual', texto: 'Resumen anual' },
     ],
   },
   {
