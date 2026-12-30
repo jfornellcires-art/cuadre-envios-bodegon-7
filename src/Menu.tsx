@@ -9,6 +9,8 @@ export type Seccion =
   | 'turnos/cuadrar'
   | 'resumen/cuadre'
   | 'resumen/dia'
+  | 'resumen/mes'
+  | 'resumen/anual'
   | 'turnos/abiertos'
   | 'turnos/historial'
   | 'config/operadoras'
@@ -42,6 +44,14 @@ export const MENU: Grupo[] = [
     items: [
       { id: 'resumen/cuadre', texto: 'Cuadre diario' },
       { id: 'resumen/dia', texto: 'DIA (IN / OUT / PROFIT)' },
+    ],
+  },
+  {
+    titulo: 'Mes y año',
+    roles: ['admin'],
+    items: [
+      { id: 'resumen/mes', texto: 'Resumen del mes' },
+      { id: 'resumen/anual', texto: 'Resumen anual' },
     ],
   },
   {

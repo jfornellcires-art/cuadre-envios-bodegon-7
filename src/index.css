@@ -268,3 +268,17 @@ input.monto-mal { border-color: var(--rojo); background: #fdecec; color: var(--r
 /* DIA: filas 15% más bajas en las tres tablas */
 :is(.grid.dia, .grid.bolsas, .comprobacion-tabla) :is(th, td) { padding-top: 2px; padding-bottom: 2px; line-height: 1.25; }
 :is(.grid.dia, .grid.bolsas) :is(input:not([type='checkbox']), select, button.primary) { box-sizing: border-box; height: 30px; padding-top: 0; padding-bottom: 0; }
+
+/* Resumen del mes y anual */
+.grid.periodo :is(th, td) { padding-top: 2px; padding-bottom: 2px; line-height: 1.25; }
+.grid.periodo { margin-bottom: 12px; }
+.grid.periodo :is(.num, thead th:not(:first-child, .izq)) { text-align: right; }
+.grid.periodo button.link { background: none; border: none; padding: 0; color: var(--marca-verde); text-decoration: underline; }
+.grid.periodo tr.sin-turnos td { color: #98a2b3; background: #fafafa; }
+.grid.periodo td.falta { color: var(--rojo); }
+.grid.periodo td.bien { color: var(--verde); }
+.grid.periodo small.sin-reg { color: var(--rojo); }
+.grid.periodo .negativo { color: var(--rojo); }
+.elegir-periodo { display: flex; gap: 6px; align-items: center; }
+.elegir-periodo button { padding: 6px 10px; }
+.dos-tablas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 16px; align-items: start; }
