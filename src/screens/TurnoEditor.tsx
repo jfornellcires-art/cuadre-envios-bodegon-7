@@ -121,7 +121,7 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             return (
               <tr key={co.id} className={mal ? 'mal' : undefined}>
                 <td>{co.nombre}</td>
-                <td className="num total">{usd(netoLinea(l))}</td>
+                <td className={`num total${netoLinea(l) < 0 ? ' negativo' : ''}`}>{usd(netoLinea(l))}</td>
                 <td>
                   <div className={co.tieneDebitos ? 'partido' : 'partido solo-cash'}>
                     <div>
@@ -197,8 +197,8 @@ export function TurnoEditor({ datos, turno, esAdmin, actualizar }: Props) {
             <th className="num">{usd(c.totalNeto)}</th>
             <th className="num">
               <div className="partido">
-                <span>{usd(c.totalCashNeto)}</span>
-                <span>{usd(c.totalDebitoNeto)}</span>
+                <span className={c.totalCashNeto < 0 ? 'negativo' : undefined}>{usd(c.totalCashNeto)}</span>
+                <span className={c.totalDebitoNeto < 0 ? 'negativo' : undefined}>{usd(c.totalDebitoNeto)}</span>
               </div>
             </th>
             <th className="num">{usd(c.totalEntregas)}</th>
