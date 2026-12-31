@@ -71,3 +71,27 @@ export function MiTurno({ datos, operadoraId, actualizar, esAdmin = false }: Pro
     </>
   )
 }
+
+/** La encargada escoge una operadora y abre o cuadra su turno desde la misma página. */
+export function CuadrarTurno({ datos, actualizar }: { datos: Datos; actualizar: Props['actualizar'] }) {
+  const activas = datos.operadoras.filter((o) => o.activa)
+  const [operadoraId, setOperadoraId] = useState(activas[0]?.id ?? '')
+  if (!activas.length) return <p className="card">Primero agregue operadoras en Configuración › Operadoras.</p>
+  return (
+    <>
+      <div className="card filtros no-print">
+        <label>
+          Operadora
+          <select value={operadoraId} onChange={(e) => setOperadoraId(e.target.value)}>
+            {activas.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <MiTurno key={operadoraId} datos={datos} operadoraId={operadoraId} actualizar={actualizar} esAdmin />
+    </>
+  )
+}
