@@ -9,7 +9,7 @@ import { Configuracion } from './screens/Configuracion'
 import { Historial } from './screens/Historial'
 import { Inicio } from './screens/Inicio'
 import { Login } from './screens/Login'
-import { CuadrarTurno, MiTurno } from './screens/MiTurno'
+import { MiTurno } from './screens/MiTurno'
 import { Resumen } from './screens/Resumen'
 import { ResumenPeriodo } from './screens/ResumenPeriodo'
 import { CambiarPin } from './screens/Configuracion'
@@ -113,9 +113,9 @@ export default function App() {
         ? 'Desarrollador'
         : 'Encargada'
 
-  // Se actualiza sola solo si no se pierde nada: viendo hoy, sin avisos de guardado y sin operadora escogida a mano.
+  // Se actualiza sola solo si no se pierde nada: viendo hoy y sin avisos de guardado.
   const enHoy = dias.every((d) => d === hoy())
-  const actualizacion = useActualizacion(enHoy && !aviso && !estadoCola.falla && rechazos.length === 0 && actual !== 'turnos/cuadrar', esperarGuardado)
+  const actualizacion = useActualizacion(enHoy && !aviso && !estadoCola.falla && rechazos.length === 0, esperarGuardado)
 
   return (
     <div className={`app ${sesion && datos ? 'con-menu' : ''}`}>
@@ -239,7 +239,6 @@ export default function App() {
                 <CambiarPin id={base} />
               </div>
             )}
-            {esAdmin && actual === 'turnos/cuadrar' && <CuadrarTurno datos={datos} actualizar={actualizar} />}
             {esAdmin && actual === 'inicio' && <Inicio datos={datos} ir={ir} dia={diaPanel} onDia={setDiaPanel} dias={dias} verDia={verDia} />}
             {esAdmin && actual === 'resumen/cuadre' && (
               <Resumen

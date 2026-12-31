@@ -6,7 +6,6 @@ export type Seccion =
   | 'turno/mio'
   | 'turno/mios'
   | 'turno/pin'
-  | 'turnos/cuadrar'
   | 'resumen/cuadre'
   | 'resumen/dia'
   | 'resumen/semana'
@@ -51,7 +50,6 @@ export const MENU: Grupo[] = [
     titulo: 'Turnos',
     roles: ['admin'],
     items: [
-      { id: 'turnos/cuadrar', texto: 'Cuadrar turno de una operadora' },
       { id: 'turnos/abiertos', texto: 'Abiertos ahora' },
       { id: 'turnos/historial', texto: 'Historial' },
     ],
