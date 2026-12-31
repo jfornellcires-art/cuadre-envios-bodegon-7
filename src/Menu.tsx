@@ -51,7 +51,7 @@ export const MENU: Grupo[] = [
     titulo: 'Turnos',
     roles: ['admin'],
     items: [
-      { id: 'turnos/cuadrar', texto: 'Cuadrar turno de una operadora' },
+      { id: 'turnos/cuadrar', texto: 'Abrir turno a una operadora' },
       { id: 'turnos/abiertos', texto: 'Abiertos ahora' },
       { id: 'turnos/historial', texto: 'Historial' },
     ],

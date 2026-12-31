@@ -22,7 +22,7 @@ Reemplaza la hoja de Google "CUADRE DIARIO". Diseño: [docs/DISENO.md](docs/DISE
    - *Semana, mes y año › Resumen de la semana* (lunes a domingo), *Resumen del mes* y *Resumen anual*: IN, OUT y PROFIT por compañía, una fila por día (o por mes) con ganancia, Valor Real,
      depositado y si el día quedó cerrado, y su Excel. Suma los mismos números de DIA, sin fórmulas propias. Al tocar un día abre DIA.
      Lee la nube solo al entrar, al cambiar de periodo o con *Actualizar*.
-   - *Turnos › Cuadrar turno de una operadora* (abrir o cuadrar el turno de cualquiera), *Abiertos ahora* e *Historial*.
+   - *Turnos › Abrir turno a una operadora* (abrir, o seguir y cerrar, el turno de cualquiera), *Abiertos ahora* e *Historial*.
    - *Configuración › Operadoras*, *Compañías* y *PIN y respaldo*.
    - *Espacio en la nube:* *PIN y respaldo* muestra cuánto ocupa la base de datos y el Panel de hoy avisa al llegar al 90% de 500 MB (el máximo por base en el plan gratis de Cloudflare; los 5 GB son el total de la cuenta).
 
